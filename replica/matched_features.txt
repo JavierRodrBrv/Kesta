@@ -1,0 +1,20 @@
+window.ReactNativeWebView.postMessage(JSON.stringify({
+addEventListener("message", (e) => {
+setInterval(() => postMessage({ event: "keepAlive" }), e.data.interval);
+Col: Make sure to start component names with a capital letter.
+window.ReactNativeWebView.postMessage(JSON.stringify({
+@-webkit-keyframes svelte-6k29hu-rotating /* Safari and Chrome */ {
+@keyframes svelte-6k29hu-rotating {
+When using 'store' option in devtools(), the 'state' should have only one key, which is a value of 'store' that was passed in devtools(),
+and value of this only key should be a state object. Example: { "type": "__setState", "state": { "abc123Store": { "foo": "bar" } } }
+message stay clickable. */position:relative;
+/* Reserve one line (line-height + top gap) so the message never shifts the
+/* Never let the message dictate the width: a `fit` width container sizes
+@keyframes svelte-1ks3zcy-wallet-skeleton-shimmer {
+@container layout-query-container (width < 768px) {.message-layout.svelte-clabfx {flex-grow:1;gap:var(--rc-spacing-gapXXLarge-mobile);}
+}.message-layout-full-width.svelte-clabfx {width:100%;}
+@media (min-width: 768px) {.message-layout-full-width.svelte-clabfx {width:544px;}
+@keyframes svelte-w1kcbi-rcb-pricing-table-value-loading {
+@keyframes svelte-1pqodb4-l5 {
+frames
+filter

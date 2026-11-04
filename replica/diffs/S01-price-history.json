@@ -1,0 +1,89 @@
+{
+  "mode": "layout",
+  "original": {
+    "width": 400,
+    "height": 800
+  },
+  "clone": {
+    "width": 400,
+    "height": 800
+  },
+  "compared_at": {
+    "width": 400,
+    "height": 800
+  },
+  "height_delta_pct": 0.0,
+  "score": 19.3,
+  "verdict": "different",
+  "regions": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 396,
+      "h": 800,
+      "cells": 148,
+      "where": "middle centre"
+    },
+    {
+      "x": 264,
+      "y": 0,
+      "w": 132,
+      "h": 231,
+      "cells": 17,
+      "where": "top right"
+    },
+    {
+      "x": 264,
+      "y": 264,
+      "w": 132,
+      "h": 231,
+      "cells": 13,
+      "where": "middle right"
+    },
+    {
+      "x": 264,
+      "y": 561,
+      "w": 132,
+      "h": 132,
+      "cells": 10,
+      "where": "bottom right"
+    },
+    {
+      "x": 264,
+      "y": 396,
+      "w": 66,
+      "h": 33,
+      "cells": 2,
+      "where": "middle right"
+    },
+    {
+      "x": 264,
+      "y": 693,
+      "w": 66,
+      "h": 33,
+      "cells": 2,
+      "where": "bottom right"
+    },
+    {
+      "x": 363,
+      "y": 198,
+      "w": 33,
+      "h": 33,
+      "cells": 1,
+      "where": "top right"
+    },
+    {
+      "x": 363,
+      "y": 495,
+      "w": 33,
+      "h": 33,
+      "cells": 1,
+      "where": "middle right"
+    }
+  ],
+  "files": {
+    "original": "c:\\Users\\javir\\.gemini\\antigravity\\scratch\\amg-flutter-factory\\output\\SmartTickets\\replica\\screens\\cropped\\S01-price-history.png",
+    "clone": "c:\\Users\\javir\\.gemini\\antigravity\\scratch\\amg-flutter-factory\\output\\SmartTickets\\replica\\clone-screens\\S01-price-history.png"
+  },
+  "diff_image": "c:\\Users\\javir\\.gemini\\antigravity\\scratch\\amg-flutter-factory\\output\\SmartTickets\\replica\\diffs\\S01-price-history.png"
+}

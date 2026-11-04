@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "1001542372955",
+    "project_id": "kesta-app-83921",
+    "storage_bucket": "kesta-app-83921.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1001542372955:android:b87ada102fdf3df30b797e",
+        "android_client_info": {
+          "package_name": "com.kestaapp.kesta_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1001542372955-1lig9ris4snquttac05f8n5hd5sd6f3m.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.kestaapp.kesta_app",
+            "certificate_hash": "1b0d02c4f56b027962f3c4bf89c6a2e98632e133"
+          }
+        },
+        {
+          "client_id": "1001542372955-ftkui0lo7d8hsgq98qch7k3g0ho4t1rb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDexWRAYLj3_7o9ZuAyzOcC5LZd3C7cMnU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1001542372955-ftkui0lo7d8hsgq98qch7k3g0ho4t1rb.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

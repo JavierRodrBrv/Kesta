@@ -1,0 +1,20 @@
+# Test plan: SmartTickets (`output/SmartTickets/`)
+
+Build: `1.0.0+1`  Date: `2026-11-02`  Env: `local Flutter test runner + seed data`
+
+| case | flow | type | steps | expected | auto | result |
+| --- | --- | --- | --- | --- | --- | --- |
+| `F01-H1` | Escaneo IA, revisión y guardado | happy | Abrir `/scanner`, capturar ticket TEDI, verificar 2 líneas en `S04`, pulsar `+ Añadir`, pulsar `✓` para guardar | El ticket se guarda con 3 líneas, total recalculado y el listado de `S02` sube de 6 a 7 tickets | e2e (`flows_e2e_test.dart`) | **PASS** |
+| `F01-E1` | Escaneo IA sin red | edge: offline | Activar modo offline en `S10`, ir a `/scanner` y pulsar disparador | El escaneo IA se bloquea con `NetworkFailure` ("Necesitas conexión a internet para procesar el ticket con IA") | e2e (`flows_e2e_test.dart`) | **PASS** |
+| `F01-E2` | Doble envío / idempotencia | edge: double submit | Enviar dos veces el mismo `receipt_fingerprint` a `public.receipts` | El índice único `idx_receipts_user_fingerprint` impide duplicar el ticket | sql schema | **PASS** |
+| `F01-N1` | Guardar ticket vacío | negative: 0 items | En `S04`, eliminar todas las líneas de producto (`#1`, `#2`) y pulsar guardar | Devuelve `ValidationFailure` ("El ticket debe incluir al menos un producto") y no persiste | e2e (`flows_e2e_test.dart`) | **PASS** |
+| `F02-H1` | Historial y comparador de precios | happy | Abrir ticket `rcp-super-01` en `S05`, tocar `"ac. oliva suave 1l"` para abrir `S08`, alternar switch de alerta | Muestra mínimo (`3,89 €`), máximo (`4,75 €`), comparativa por tienda y actualiza `alertEnabled` | e2e (`flows_e2e_test.dart`) | **PASS** |
+| `F02-E1` | Producto nuevo con emojis/acentos | edge: first seen & unicode | Consultar historial de `"producto nuevo sin historial 🎉"` | Devuelve serie válida de 1 observación sin excepción de rango | e2e (`flows_e2e_test.dart`) | **PASS** |
+| `F03-H1` | Buscador y filtro por categoría | happy | Abrir `/tickets/search` (`S06`), escribir `"tedi"`, limpiar y filtrar por `"supermarket"` | Devuelve 1 resultado (`tedi comercio s.l.u.`) y 4 tickets al filtrar por supermercado | e2e (`flows_e2e_test.dart`) | **PASS** |
+| `F03-E1` | Búsqueda 100% offline y sin coincidencias | edge: offline & empty | Con `isOfflineSimulated = true`, buscar `"inexistente 🚀"` | Funciona sin red en `< 5ms` y muestra estado vacío `"Sin coincidencias para tu búsqueda."` | e2e (`flows_e2e_test.dart`) | **PASS** |
+| `F04-H1` | Estadísticas y presupuestos | happy | Abrir `/analytics` (`S07`), verificar KPIs (`6 Tickets`, `316,35 €`, `52,72 €`), cambiar período a `Este año` y editar límite en `S09` | KPIs, tiendas y barra de presupuesto se actualizan; `isOverBudget` cambia a `true` al bajar el límite | e2e (`flows_e2e_test.dart`) | **PASS** |
+| `F04-E1` | Responsividad 390px y 1440px | edge: mobile & desktop | Renderizar `S01`–`S10` en viewports de `390x844` y `1440x900` | Cero excepciones `RenderFlex overflowed` | e2e (`flows_e2e_test.dart` & `widget_test.dart`) | **PASS** |
+| `F04-N1` | Presupuesto con límite `0 €` | negative: invalid input | Intentar guardar un límite mensual de `0 €` en `S09` | Rechazado con `ValidationFailure` ("El límite mensual debe ser mayor que 0 €") | e2e (`flows_e2e_test.dart`) | **PASS** |
+| `F05-H1` | Exportación contable CSV para autónomos | happy | En `S10`, activar `"Solo tickets marcados como deducibles"` y pulsar `"Exportar gastos a CSV"` | Genera CSV con cabecera UTF-8 BOM (`\uFEFF`), columnas `Base_EUR,IVA_EUR,Total_EUR` y filtra solo tickets deducibles | e2e (`flows_e2e_test.dart`) | **PASS** |
+| `F06-H1` | Login y borrado permanente RGPD | happy | Iniciar sesión en `S01`, abrir `S10` y confirmar `"Eliminar cuenta y datos"` | Purga todos los tickets en memoria/caché, cierra sesión y redirige a `/auth` | e2e (`flows_e2e_test.dart`) | **PASS** |
+| `F06-N1` | Login con correo vacío + aislamiento RLS | negative: empty email & 2nd user | Pulsar `"Iniciar Sesión"` con email en blanco; consultar `receipts` desde otro `auth.uid()` | Rechaza login vacío con error visible; RLS devuelve `0 rows` a otros usuarios | e2e (`flows_e2e_test.dart`) + RLS | **PASS** |

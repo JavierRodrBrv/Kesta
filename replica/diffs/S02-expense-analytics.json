@@ -1,0 +1,49 @@
+{
+  "mode": "layout",
+  "original": {
+    "width": 400,
+    "height": 800
+  },
+  "clone": {
+    "width": 400,
+    "height": 800
+  },
+  "compared_at": {
+    "width": 400,
+    "height": 800
+  },
+  "height_delta_pct": 0.0,
+  "score": 16.5,
+  "verdict": "different",
+  "regions": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 396,
+      "h": 726,
+      "cells": 171,
+      "where": "middle centre"
+    },
+    {
+      "x": 0,
+      "y": 726,
+      "w": 297,
+      "h": 74,
+      "cells": 17,
+      "where": "bottom centre"
+    },
+    {
+      "x": 363,
+      "y": 792,
+      "w": 33,
+      "h": 8,
+      "cells": 1,
+      "where": "bottom right"
+    }
+  ],
+  "files": {
+    "original": "c:\\Users\\javir\\.gemini\\antigravity\\scratch\\amg-flutter-factory\\output\\SmartTickets\\replica\\screens\\cropped\\S02-expense-analytics.png",
+    "clone": "c:\\Users\\javir\\.gemini\\antigravity\\scratch\\amg-flutter-factory\\output\\SmartTickets\\replica\\clone-screens\\S02-expense-analytics.png"
+  },
+  "diff_image": "c:\\Users\\javir\\.gemini\\antigravity\\scratch\\amg-flutter-factory\\output\\SmartTickets\\replica\\diffs\\S02-expense-analytics.png"
+}

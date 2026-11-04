@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartTickets — Design System Showcase (/design)</title>
+  <link rel="stylesheet" href="tokens.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-sans);
+      padding: 32px 20px 120px;
+      max-width: 920px;
+      margin: 0 auto;
+    }
+    h1 { font-size: var(--text-xl-size); margin-bottom: 6px; }
+    .subtitle { color: var(--color-text-muted); font-size: var(--text-sm-size); margin-bottom: 28px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 24px; }
+    .section {
+      background: #161619;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .section-title {
+      font-size: var(--text-xs-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--color-text-muted);
+    }
+    .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .swatch {
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      font-size: 11px;
+      border: 1px solid var(--color-border);
+    }
+    .btn-primary {
+      background: linear-gradient(90deg, #6344F5 0%, var(--color-accent) 100%);
+      color: var(--color-on-accent);
+      border: none;
+      border-radius: var(--radius-md);
+      height: 48px;
+      font-weight: 600;
+      font-size: var(--text-base-size);
+      cursor: pointer;
+    }
+    .btn-oauth {
+      background: var(--color-on-accent);
+      color: var(--color-bg);
+      border: none;
+      border-radius: var(--radius-md);
+      height: 48px;
+      font-weight: 600;
+      font-size: var(--text-sm-size);
+    }
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .segmented span {
+      text-align: center;
+      padding: 8px;
+      border-radius: var(--radius-md);
+      font-size: var(--text-sm-size);
+      color: var(--color-text-muted);
+    }
+    .segmented span.active {
+      background: var(--color-surface-elevated);
+      color: var(--color-accent-text);
+      font-weight: 600;
+    }
+    .kpi-card {
+      background: var(--color-surface);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      text-align: center;
+    }
+    .kpi-circle {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      background: var(--color-surface-elevated);
+      color: var(--color-accent-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .kpi-val { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .kpi-lbl { color: var(--color-text-muted); font-size: 12px; margin-top: 2px; }
+    .row-card {
+      background: var(--color-surface);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .row-title { font-weight: 600; font-size: 15px; }
+    .row-sub { color: var(--color-text-muted); font-size: 12px; margin-top: 2px; }
+    .row-amount { color: var(--color-accent-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .edit-card {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border-input);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; font-size: 11px; color: var(--color-text-muted); margin-bottom: 4px; }
+    .field input {
+      width: 100%;
+      background: var(--color-bg);
+      border: 1px solid var(--color-border-input);
+      border-radius: var(--radius-sm);
+      color: var(--color-text);
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .dock {
+      margin: 12px auto 0;
+      width: 260px;
+      height: 56px;
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-pill);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      position: relative;
+      box-shadow: var(--shadow-dock);
+    }
+    .dock-fab {
+      width: 52px; height: 52px;
+      border-radius: 50%;
+      background: var(--color-accent);
+      color: var(--color-on-accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translateY(-8px);
+      box-shadow: var(--shadow-fab);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <h1>SmartTickets Design System</h1>
+  <p class="subtitle">Obsidian Dark Native Palette • 19/19 WCAG 2.2 AA Pass (10 AAA) • Zero Proprietary Assets</p>
+
+  <div class="grid">
+    <div class="section">
+      <div class="section-title">1. Semantic Color Roles</div>
+      <div class="swatches">
+        <div class="swatch" style="background:var(--color-bg);color:var(--color-text)">bg<br>#111113</div>
+        <div class="swatch" style="background:var(--color-surface);color:var(--color-text)">surface<br>#1D1D20</div>
+        <div class="swatch" style="background:var(--color-accent);color:var(--color-on-accent)">accent<br>#4F67F0</div>
+        <div class="swatch" style="background:var(--color-surface);color:var(--color-accent-text)">accent-text<br>#7892FF</div>
+        <div class="swatch" style="background:var(--color-surface);color:var(--color-text-muted)">text-muted<br>#A1A1AA</div>
+        <div class="swatch" style="background:var(--color-surface);color:var(--color-danger)">danger<br>#F87171</div>
+        <div class="swatch" style="background:var(--color-surface);color:var(--color-success)">success<br>#34D399</div>
+        <div class="swatch" style="background:var(--color-surface);color:var(--color-warning)">warning<br>#FBBF24</div>
+      </div>
+      <button class="btn-primary">Iniciar Sesión (PrimaryGradientButton)</button>
+      <button class="btn-oauth">G &nbsp; Continuar con Google (OAuthButton)</button>
+    </div>
+
+    <div class="section">
+      <div class="section-title">2. Analytics & KPI Primitives (S07)</div>
+      <div class="segmented">
+        <span class="active">Este mes</span>
+        <span>Este año</span>
+        <span>Todo</span>
+      </div>
+      <div class="kpi-card">
+        <div><div class="kpi-circle">🧾</div><div class="kpi-val">6</div><div class="kpi-lbl">Tickets</div></div>
+        <div><div class="kpi-circle">💶</div><div class="kpi-val">316,35 €</div><div class="kpi-lbl">Total gastado</div></div>
+        <div><div class="kpi-circle">🧮</div><div class="kpi-val">52,72 €</div><div class="kpi-lbl">Promedio</div></div>
+      </div>
+      <div class="dock">
+        <span style="color:var(--color-accent-text)">⌂</span>
+        <div class="dock-fab">[ ]</div>
+        <span style="color:var(--color-text-muted)">ılı</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">3. Ticket & Product Rows (S02 / S05 / S06)</div>
+      <div class="row-card">
+        <div>
+          <div class="row-title">tedi comercio s.l.u.</div>
+          <div class="row-sub">18 mar 2025</div>
+        </div>
+        <div class="row-amount">33,55 €</div>
+      </div>
+      <div class="row-card">
+        <div>
+          <div class="row-title">ac. oliva suave 1l</div>
+          <div class="row-sub">Cantidad: 1</div>
+        </div>
+        <div class="row-amount">3,89 €</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">4. EditableLineItemCard (S04 Review)</div>
+      <div class="edit-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>#1</strong>
+          <span style="color:var(--color-danger)">🗑</span>
+        </div>
+        <div class="field">
+          <label>Nombre</label>
+          <input value="Decoración" readonly />
+        </div>
+        <div class="field-grid">
+          <div class="field"><label>Cantidad</label><input value="1" readonly /></div>
+          <div class="field"><label>Precio unitario</label><input value="3.50" readonly /></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

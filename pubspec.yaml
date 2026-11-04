@@ -1,0 +1,58 @@
+name: kesta_app
+description: "Kesta — AI Receipt Scanner, Expense Tracker & Price History Rebuild."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  flutter_bloc: ^9.1.1
+  get_it: ^9.2.0
+  equatable: ^2.0.8
+  fpdart: ^1.2.0
+  go_router: ^17.5.0
+  intl: ^0.20.2
+  image_picker: ^1.2.3
+  shared_preferences: ^2.5.5
+  share_plus: ^13.3.1
+  path_provider: ^2.1.6
+  google_mlkit_document_scanner: ^0.5.0
+  google_sign_in: ^7.2.0
+  crypto: ^3.0.8
+  url_launcher: ^6.3.2
+  file_picker: ^13.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  bloc_test: ^10.0.0
+  mocktail: ^1.0.4
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/kesta_icon.png"
+  adaptive_icon_background: "#0F1210"
+  adaptive_icon_foreground: "assets/icon/kesta_icon.png"
+  remove_alpha_ios: true
+  web:
+    generate: true
+    image_path: "assets/icon/kesta_icon.png"
+    background_color: "#0F1210"
+    theme_color: "#0B8457"
+  windows:
+    generate: true
+    image_path: "assets/icon/kesta_icon.png"

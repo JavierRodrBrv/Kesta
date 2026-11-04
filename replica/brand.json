@@ -1,0 +1,23 @@
+{
+  "brand": "Kesta",
+  "tagline": "Tu cesta bajo control. 30 escaneos IA gratis cada mes y desglose de IVA al instante.",
+  "avoid": [
+    "Smart Tickets",
+    "SmartTickets",
+    "lghdeveloper",
+    "com.lghdeveloper.ticketsapp"
+  ],
+  "domains": [
+    "smartticketsapp.com",
+    "lghdeveloper.com"
+  ],
+  "colors": [
+    "#4F67F0",
+    "#6344F5",
+    "#7892FF",
+    "#111113",
+    "#1D1D20",
+    "#26262B",
+    "#2E2E36"
+  ]
+}

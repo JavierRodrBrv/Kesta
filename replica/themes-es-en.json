@@ -1,0 +1,180 @@
+{
+  "_about": "Localized Spanish/Catalan/English receipt-scanner themes for Smart Tickets and category peers.",
+  "request_patterns": [
+    "\\bi wish\\b",
+    "\\bplease add\\b",
+    "\\bwould be (nice|great|good|helpful)\\b",
+    "\\bwould love\\b",
+    "\\bneeds? (a|an|the|to|more)\\b",
+    "\\bno way to\\b",
+    "\\bthere'?s no (way|option)\\b",
+    "\\b(can'?t|cannot|unable to) (even )?(add|change|edit|set|choose|export|import|customi[sz]e|connect|undo|delete|turn off)\\b",
+    "\\b(missing|lacks|lacking)\\b",
+    "\\bdoesn'?t (have|support|let|allow)\\b",
+    "\\bojal[aá]\\b",
+    "\\bfalta(n)?\\b",
+    "\\bno (se puede|permite|hace|tiene|deja|pots fer)\\b",
+    "\\bsols pot entrar\\b",
+    "\\bdeber[ií]a(n)?\\b"
+  ],
+  "themes": [
+    {
+      "id": "pricing",
+      "label": "Aggressive paywalls & strict monthly scan limits (1 free ticket/month)",
+      "kind": "complaint",
+      "patterns": [
+        "\\b1 ticket al mes\\b",
+        "\\bsols pot entrar\\b",
+        "\\bgratu[iï]ta\\b",
+        "\\bvale la pena pagarlo\\b",
+        "\\bexpensive\\b",
+        "\\boverpriced\\b",
+        "\\bpric(e|es|ey|ing)\\b",
+        "\\bpaywall",
+        "\\bsubscription\\b",
+        "\\bsuscripci[oó]n\\b",
+        "\\bpago\\b",
+        "\\bpagar\\b",
+        "\\bgratis\\b",
+        "\\bfree (plan|tier|version)\\b",
+        "\\bpremium\\b",
+        "\\bcost(s|ly)?\\b"
+      ]
+    },
+    {
+      "id": "ocr_date_currency_bugs",
+      "label": "Purchase date vs. scan date mismatch, currency thousands formatting & OCR accuracy",
+      "kind": "complaint",
+      "patterns": [
+        "\\bfecha de compra\\b",
+        "\\bcalendario\\b",
+        "\\bseparaci[oó]n de miles\\b",
+        "\\bmoneda\\b",
+        "\\bocr\\b",
+        "\\baccura(cy|te)\\b",
+        "\\brecogni(ze|tion)\\b",
+        "\\bmisread",
+        "\\bwrong (date|amount|total)\\b",
+        "\\bcrash(es|ed|ing)?\\b",
+        "\\bfreez(e|es|ing)\\b",
+        "\\bbugs?\\b",
+        "\\bbroken\\b",
+        "\\b(doesn'?t|does not|stopped) work",
+        "\\bno funciona\\b",
+        "\\bfalla\\b",
+        "\\berror\\b"
+      ]
+    },
+    {
+      "id": "data_loss",
+      "label": "Disappearing receipts, local data loss & cloud backup failures",
+      "kind": "complaint",
+      "patterns": [
+        "\\bborr[oó]\\b",
+        "\\bperdi[oó]\\b",
+        "\\bdisappear(ed|s)?\\b",
+        "\\blost\\b",
+        "\\berase(d)?\\b",
+        "\\bwiped\\b",
+        "\\bdata loss\\b",
+        "\\bbackup\\b"
+      ]
+    },
+    {
+      "id": "manual_friction",
+      "label": "Manual entry friction when AI quota is exhausted or offline",
+      "kind": "complaint",
+      "patterns": [
+        "\\bmanual(mente|ly)?\\b",
+        "\\ba mano\\b",
+        "\\btype (it|them) in\\b",
+        "\\btedious\\b",
+        "\\bclunky\\b",
+        "\\btoo many (steps|clicks|taps)\\b",
+        "\\bhard to (use|find|navigate)\\b"
+      ]
+    },
+    {
+      "id": "privacy",
+      "label": "Privacy concerns with cloud receipt uploads & third-party transcription",
+      "kind": "complaint",
+      "patterns": [
+        "\\bprivacy\\b",
+        "\\bprivacidad\\b",
+        "\\btracking\\b",
+        "\\bsell(s|ing)? (my )?data\\b",
+        "\\bhuman(s)?\\b",
+        "\\bmechanical turk\\b",
+        "\\bcloud\\b",
+        "\\blocal(ly)?\\b",
+        "\\bself.?host"
+      ]
+    },
+    {
+      "id": "billing",
+      "label": "Billing, auto-renewal & cancellation friction",
+      "kind": "complaint",
+      "patterns": [
+        "\\bcharged\\b",
+        "\\bcobro\\b",
+        "\\bcobraron\\b",
+        "\\brefund",
+        "\\bcancel(l?ing|l?ed|lation|ar)?\\b",
+        "\\bauto.?renew",
+        "\\bbilling\\b",
+        "\\bscam\\b",
+        "\\bestafa\\b",
+        "\\bmentida\\b"
+      ]
+    },
+    {
+      "id": "integrations",
+      "label": "Spreadsheet/CSV export, Google Sheets sync & accounting tax breakdown",
+      "kind": "request",
+      "patterns": [
+        "\\bintegrat",
+        "\\bgoogle (calendar|sheets|drive)\\b",
+        "\\bexcel\\b",
+        "\\bspreadsheet",
+        "\\bexport(ar)?\\b",
+        "\\bimport(ar)?\\b",
+        "\\bcsv\\b",
+        "\\bpdf\\b",
+        "\\btax(es)?\\b",
+        "\\biva\\b",
+        "\\baccountant\\b",
+        "\\bgestor"
+      ]
+    },
+    {
+      "id": "customisation",
+      "label": "Custom categories, multi-currency & calendar date filtering",
+      "kind": "request",
+      "patterns": [
+        "\\bcustomi[sz]",
+        "\\bcategor(y|ies|[ií]as)\\b",
+        "\\bcurrenc(y|ies)\\b",
+        "\\bdivisa\\b",
+        "\\bfilter(s)?\\b",
+        "\\bfiltrar\\b",
+        "\\bsearch\\b",
+        "\\bbuscar\\b"
+      ]
+    },
+    {
+      "id": "platforms",
+      "label": "Offline scanning, multi-device sync & desktop/web access",
+      "kind": "request",
+      "patterns": [
+        "\\boffline\\b",
+        "\\bsin conexi[oó]n\\b",
+        "\\bsync(ing|s|ed)?\\b",
+        "\\bsincroniz",
+        "\\bipad\\b",
+        "\\bdesktop\\b",
+        "\\bweb\\b",
+        "\\bandroid\\b"
+      ]
+    }
+  ]
+}

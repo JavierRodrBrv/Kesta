@@ -1,0 +1,38 @@
+feature,area,priority,original,clone,notes
+Sign up and login with Google Apple or Email/Password,auth,must,yes,yes,Built in S01 (s01_auth_screen.dart) with OAuth & email/password
+Document camera scanner with auto edge detection and perspective crop,scanner,must,yes,yes,Built in S03 (s03_scanner_screen.dart) with Flash Filter Auto/Manual and blue quad
+Import digital receipt image from gallery or files,scanner,must,yes,yes,Built in S03 (Galería action button)
+Cloud AI extraction of store date line items quantities weights and prices,ai-ocr,must,yes,yes,Implemented in TicketRepository.extractReceiptWithAi (ready to wire live Edge Function in /replica-backend)
+Interactive post-scan review and line-by-line editor,tickets,must,yes,yes,Built in S04 (s04_review_ticket_screen.dart) with quantity unit price weight_kg price_per_kg and total recalculation
+Add or delete individual product lines inside a ticket,tickets,must,yes,yes,Built in S04 (+ Añadir button and red trash icon per item card)
+Home screen with user greeting and chronological ticket list,tickets,must,yes,yes,Built in S02 (s02_home_screen.dart) with Slivers EmptyState and FloatingBottomDock
+Ticket detail view with itemized product list and ticket deletion,tickets,must,yes,yes,Built in S05 (s05_ticket_details_screen.dart) with delete confirmation dialog
+Full-text search and filtering across saved tickets,search,must,yes,yes,Built in S06 (s06_search_screen.dart) with category filter sheet
+Analytics dashboard with period selector (Este mes / Este año / Todo),analytics,must,yes,yes,Built in S07 (s07_analytics_screen.dart)
+KPI summary cards (Total tickets / Total spent / Average per ticket),analytics,must,yes,yes,Built in S07 (KpiSummaryCard: 6 Tickets / 316.35 EUR / 52.72 EUR)
+Store insights (Most visited store count and Most expensive store total),analytics,must,yes,yes,Built in S07 (Tienda más visitada / Tienda más cara)
+Monthly spending breakdown and category charts,analytics,must,yes,yes,Built in S07 (Gastos por mes + Distribución por categoría)
+Offline access to previously scanned tickets search and analytics,sync-offline,must,yes,yes,Built in LocalMemoryTicketRepository + offline simulation toggle in S10
+Product price history and cross-store price comparison on item tap,price-history,should,yes,yes,Built in S08 (s08_price_history_screen.dart) opened from S05 ProductLineCard
+Price drop alerts for favorite or frequent products,price-history,should,yes,yes,Built in S08 (SwitchListTile Aviso de bajada de precio)
+Monthly and per-category budget limits with early warning alerts,budgets,should,yes,yes,Built in S09 (s09_budgets_screen.dart) with 80% warning and 100% over-budget states
+Export expenses to CSV and PDF by month or category for accountants,export,should,yes,yes,Built in S10 (exportReceiptsCsv with UTF-8 BOM base imponible IVA and total)
+Bilingual UI and bilingual AI receipt recognition (Spanish and English),localization,should,yes,yes,Locale selector ES/EN in S10
+Real-time cloud sync across multiple devices,sync-offline,should,yes,yes,SupabaseRestTicketRepository + 00001_init_smart_tickets.sql RLS & RPCs
+In-app permanent account and data deletion flow,account,should,yes,yes,Built in S10 + supabase/functions/delete-account
+Multi-currency receipt capture for travelers,scanner,should,yes,yes,Supported via currency ISO-4217 and formatCents helper
+VAT / tax breakdown extraction (Neto + IVA % = Bruto) for freelancers,tax-autonomos,could,yes,yes,TaxBreakdownLine entity + CSV VAT export + S03 receipt breakdown
+Freemium paywall and Pro subscription management for high scan volume,monetization,could,yes,yes,supabase/functions/billing-webhook + billing_events idempotency + 30-scan free quota
+Dark mode native UI with Floating Bottom Dock navigation,ui-shell,must,yes,yes,Built with AppColors/AppTokens (19/19 WCAG AA pass) and FloatingBottomDock
+Automatic product name normalization across different supermarkets,price-history,could,yes,yes,normalizedName matching across stores in getProductPriceHistory & save_verified_receipt RPC
+Receipt original photo viewer attached to ticket detail,tickets,could,yes,yes,Storage bucket receipt-images + S03 document crop preview
+Duplicate receipt detection on scan,scanner,could,yes,yes,Unique index idx_receipts_user_fingerprint in schema.sql
+Smart Tickets brand name logos and marketing copy,branding,could,yes,skip,Owned IP of lghdeveloper — we will create our own brand via /replica-brand
+Crowdsourced historical price database from existing Smart Tickets users,data,could,yes,skip,Private user data owned by original app — our clone builds history from user scans
+lghdeveloper proprietary enterprise DPAs with Google and OpenAI,legal,could,yes,skip,Legal contracts specific to original company — we use our own cloud API accounts
+Generous 30 free AI scans per month quota (vs original 1 scan/month limit),monetization,must,no,yes,Fix F1 from /replica-entrepreneur: solves #1 1-star complaint ("sols pot entrar 1 TICKET AL MES")
+Thousands separator currency formatting (1.234_56 EUR) across all screens,localization,must,no,yes,Fix F2 from /replica-entrepreneur: solves 3-star complaint ("la moneda no hace la separación de miles")
+Strict purchase_date chronological indexing instead of scan timestamp,tickets,must,no,yes,Fix F3 from /replica-entrepreneur: solves 3-star complaint ("no se guardan con la fecha de compra")
+Sticky search query and category filter state when returning from ticket detail,search,should,no,yes,Fix F4 from /replica-entrepreneur: solves category peer complaint on lost filter state
+Spanish multi-rate IVA breakdown (4% 10% 21%) with UTF-8 BOM accountant CSV export,tax-autonomos,should,no,yes,Fix F5 from /replica-entrepreneur: solves freelancer/autonomo quarterly tax export need
+Atomic transactional receipt save with instant local CSV backup to prevent data loss,sync-offline,must,no,yes,Fix F6 from /replica-entrepreneur: solves category-wide 1-star complaint of disappearing tickets
