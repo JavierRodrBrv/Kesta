@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/kesta_motion.dart';
 import 'add_ticket_bottom_sheet.dart';
 
 /// Modal interactivo para el Tutorial de la aplicación (recreación del Onboarding original).
@@ -115,20 +117,13 @@ class _TutorialDialogContentState extends State<_TutorialDialogContent> {
                     return Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
-                        Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            color: (slide['color'] as Color).withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            slide['icon'] as IconData,
-                            size: 40,
-                            color: slide['color'] as Color,
-                          ),
+                        _AnimatedTutorialBadge(
+                          key: ValueKey<int>(i),
+                          slideIndex: i,
+                          icon: slide['icon'] as IconData,
+                          color: slide['color'] as Color,
                         ),
-                        const SizedBox(height: AppTokens.space20),
+                        const SizedBox(height: AppTokens.space16),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
@@ -202,7 +197,9 @@ class _TutorialDialogContentState extends State<_TutorialDialogContent> {
                         icon: const Icon(Icons.camera_alt_rounded),
                         label: Text(
                           'Escanear mi primer ticket',
-                          style: AppTextStyles.baseSemiBold,
+                          style: AppTextStyles.baseSemiBold.copyWith(
+                            color: AppColors.onAccent,
+                          ),
                         ),
                       )
                     : ElevatedButton(
@@ -220,7 +217,12 @@ class _TutorialDialogContentState extends State<_TutorialDialogContent> {
                             curve: Curves.easeInOut,
                           );
                         },
-                        child: Text('Siguiente', style: AppTextStyles.baseSemiBold),
+                        child: Text(
+                          'Siguiente',
+                          style: AppTextStyles.baseSemiBold.copyWith(
+                            color: AppColors.onAccent,
+                          ),
+                        ),
                       ),
               ),
             ],
@@ -228,6 +230,341 @@ class _TutorialDialogContentState extends State<_TutorialDialogContent> {
         ),
       ),
     );
+  }
+}
+
+/// Animated tutorial icon badge with bespoke choreographed motion per slide.
+/// Plays smoothly on slide entrance and replays playfully when tapped.
+class _AnimatedTutorialBadge extends StatefulWidget {
+  const _AnimatedTutorialBadge({
+    required this.slideIndex,
+    required this.icon,
+    required this.color,
+    super.key,
+  });
+
+  final int slideIndex;
+  final IconData icon;
+  final Color color;
+
+  @override
+  State<_AnimatedTutorialBadge> createState() => _AnimatedTutorialBadgeState();
+}
+
+class _AnimatedTutorialBadgeState extends State<_AnimatedTutorialBadge>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _replay() {
+    HapticFeedback.selectionClick();
+    _controller.forward(from: 0.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final Color color = widget.color;
+
+    return TactilePress(
+      pressedScale: 0.92,
+      child: GestureDetector(
+        onTap: _replay,
+        child: SizedBox(
+          width: 84,
+          height: 84,
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (BuildContext context, Widget? _) {
+              final double t = reduceMotion ? 1.0 : _controller.value;
+
+              // Outer sonar halo pulse (0.0 -> 0.55)
+              final double pulseT = (t / 0.55).clamp(0.0, 1.0);
+              final double pulseScale =
+                  0.82 + 0.34 * Curves.easeOutCubic.transform(pulseT);
+              final double pulseOpacity =
+                  (1.0 - Curves.easeOut.transform(pulseT)) * 0.45;
+
+              // Core badge pop-in (0.0 -> 0.38)
+              final double popT = (t / 0.38).clamp(0.0, 1.0);
+              final double badgeScale =
+                  0.78 + 0.22 * Curves.easeOutBack.transform(popT);
+
+              return Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  // Soft expanding sonar ring
+                  if (!reduceMotion && pulseOpacity > 0.01)
+                    Transform.scale(
+                      scale: pulseScale,
+                      child: Container(
+                        width: 84,
+                        height: 84,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: color.withValues(alpha: pulseOpacity),
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  // Circular progress arc for Slide 3 (Pie Chart)
+                  if (widget.slideIndex == 2)
+                    SizedBox(
+                      width: 96,
+                      height: 96,
+                      child: CustomPaint(
+                        painter: _ArcRingPainter(
+                          color: color,
+                          progress: Curves.easeOutCubic.transform(
+                            ((t - 0.1) / 0.75).clamp(0.0, 1.0),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  // Main glowing gradient badge
+                  Transform.scale(
+                    scale: badgeScale,
+                    child: Container(
+                      width: 84,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: <Color>[
+                            color.withValues(alpha: 0.24),
+                            color.withValues(alpha: 0.08),
+                          ],
+                        ),
+                        border: Border.all(
+                          color: color.withValues(alpha: 0.38),
+                          width: 1.4,
+                        ),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: color.withValues(alpha: 0.22),
+                            blurRadius: 20,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: ClipOval(
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: <Widget>[
+                            _buildAnimatedIcon(t, color),
+                            // Laser scan sweep for Slide 1 (Scanner)
+                            if (widget.slideIndex == 0 && !reduceMotion)
+                              _buildScannerBeam(t, color),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Rising highlight dot for Slide 2 (Trending Up)
+                  if (widget.slideIndex == 1 && !reduceMotion)
+                    _buildTrendSpark(t, color),
+
+                  // Orbiting mini sparkles for Slide 4 (Auto Awesome)
+                  if (widget.slideIndex == 3 && !reduceMotion)
+                    ..._buildOrbitSparkles(t, color),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAnimatedIcon(double t, Color color) {
+    final Widget baseIcon = Icon(widget.icon, size: 40, color: color);
+
+    return switch (widget.slideIndex) {
+      // Slide 1: Crisp scanner settle + gentle pulse on beam pass
+      0 => Transform.scale(
+          scale: 1.0 + 0.05 * math.sin(t * math.pi * 2) * (1.0 - t * 0.4),
+          child: baseIcon,
+        ),
+      // Slide 2: Diagonal upward glide with spring overshoot
+      1 => Transform.translate(
+          offset: Offset(
+            -10 * (1.0 - Curves.easeOutBack.transform((t / 0.55).clamp(0.0, 1.0))),
+            10 * (1.0 - Curves.easeOutBack.transform((t / 0.55).clamp(0.0, 1.0))),
+          ),
+          child: baseIcon,
+        ),
+      // Slide 3: Smooth pie-chart spin into place
+      2 => Transform.rotate(
+          angle: -0.45 *
+              math.pi *
+              (1.0 - Curves.easeOutBack.transform((t / 0.65).clamp(0.0, 1.0))),
+          child: baseIcon,
+        ),
+      // Slide 4: Joyful AI sparkle tilt & pop
+      _ => Transform.rotate(
+          angle: 0.14 * math.sin(t * math.pi * 3) * (1.0 - t),
+          child: Transform.scale(
+            scale: 0.85 +
+                0.15 * Curves.easeOutBack.transform((t / 0.5).clamp(0.0, 1.0)),
+            child: baseIcon,
+          ),
+        ),
+    };
+  }
+
+  Widget _buildScannerBeam(double t, Color color) {
+    // Sweeps down then back up across the icon between t = 0.15 and t = 0.92
+    if (t < 0.12 || t > 0.96) return const SizedBox.shrink();
+    final double beamT = ((t - 0.12) / 0.84).clamp(0.0, 1.0);
+    final double yNorm = math.sin(beamT * math.pi * 2) * 0.5;
+    final double fade = math.sin(beamT * math.pi).clamp(0.0, 1.0);
+
+    return Transform.translate(
+      offset: Offset(0, yNorm * 44),
+      child: Opacity(
+        opacity: fade * 0.9,
+        child: Container(
+          width: 56,
+          height: 3,
+          decoration: BoxDecoration(
+            borderRadius: AppTokens.borderPill,
+            gradient: LinearGradient(
+              colors: <Color>[
+                color.withValues(alpha: 0.0),
+                color,
+                AppColors.onAccent,
+                color,
+                color.withValues(alpha: 0.0),
+              ],
+            ),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: color.withValues(alpha: 0.75),
+                blurRadius: 8,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTrendSpark(double t, Color color) {
+    final double sparkT = ((t - 0.35) / 0.55).clamp(0.0, 1.0);
+    if (sparkT <= 0.0) return const SizedBox.shrink();
+    final double scale = Curves.easeOutBack.transform(sparkT);
+    return Positioned(
+      top: 12,
+      right: 12,
+      child: Transform.scale(
+        scale: scale,
+        child: Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.surface, width: 2),
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: color.withValues(alpha: 0.6),
+                blurRadius: 8,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildOrbitSparkles(double t, Color color) {
+    final List<({double angle, double dist, double delay, double size})> stars =
+        <({double angle, double dist, double delay, double size})>[
+      (angle: -math.pi * 0.25, dist: 42, delay: 0.18, size: 14),
+      (angle: -math.pi * 0.82, dist: 40, delay: 0.30, size: 11),
+      (angle: math.pi * 0.32, dist: 42, delay: 0.42, size: 10),
+    ];
+
+    return stars.map((({double angle, double dist, double delay, double size}) s) {
+      final double localT = ((t - s.delay) / 0.45).clamp(0.0, 1.0);
+      final double pop = Curves.easeOutBack.transform(localT);
+      final double dx = math.cos(s.angle) * s.dist * pop;
+      final double dy = math.sin(s.angle) * s.dist * pop;
+
+      return Transform.translate(
+        offset: Offset(dx, dy),
+        child: Opacity(
+          opacity: localT.clamp(0.0, 1.0),
+          child: Transform.scale(
+            scale: pop,
+            child: Icon(
+              Icons.auto_awesome_rounded,
+              size: s.size,
+              color: color,
+            ),
+          ),
+        ),
+      );
+    }).toList();
+  }
+}
+
+class _ArcRingPainter extends CustomPainter {
+  const _ArcRingPainter({
+    required this.color,
+    required this.progress,
+  });
+
+  final Color color;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0.0) return;
+    final Paint paint = Paint()
+      ..color = color.withValues(alpha: 0.75)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round;
+
+    final Rect rect = Offset.zero & size;
+    canvas.drawArc(
+      rect.deflate(2),
+      -math.pi / 2,
+      math.pi * 2 * 0.78 * progress,
+      false,
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ArcRingPainter oldDelegate) {
+    return oldDelegate.progress != progress || oldDelegate.color != color;
   }
 }
 

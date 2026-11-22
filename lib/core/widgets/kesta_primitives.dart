@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
+import 'kesta_motion.dart';
 
 /// 1. FloatingBottomDock — 3-item capsule navigation with elevated center AI Scanner button.
 class FloatingBottomDock extends StatelessWidget {
@@ -46,28 +47,22 @@ class FloatingBottomDock extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
                   Expanded(
-                    child: IconButton(
+                    child: _DockNavItem(
                       tooltip: 'Inicio',
-                      onPressed: () => onTabSelected(0),
-                      icon: Icon(
-                        Icons.home_outlined,
-                        color: selectedIndex == 0
-                            ? AppColors.accentText
-                            : AppColors.textMuted,
-                      ),
+                      icon: Icons.home_outlined,
+                      activeIcon: Icons.home_rounded,
+                      isSelected: selectedIndex == 0,
+                      onTap: () => onTabSelected(0),
                     ),
                   ),
                   const SizedBox(width: 64),
                   Expanded(
-                    child: IconButton(
+                    child: _DockNavItem(
                       tooltip: 'Estadísticas',
-                      onPressed: () => onTabSelected(1),
-                      icon: Icon(
-                        Icons.bar_chart_rounded,
-                        color: selectedIndex == 1
-                            ? AppColors.accentText
-                            : AppColors.textMuted,
-                      ),
+                      icon: Icons.bar_chart_rounded,
+                      activeIcon: Icons.bar_chart_rounded,
+                      isSelected: selectedIndex == 1,
+                      onTap: () => onTabSelected(1),
                     ),
                   ),
                 ],
@@ -75,24 +70,28 @@ class FloatingBottomDock extends StatelessWidget {
             ),
             Positioned(
               top: 4,
-              child: Semantics(
-                button: true,
-                label: 'Escanear ticket con IA',
-                child: Material(
-                  color: AppColors.accent,
-                  shape: const CircleBorder(),
-                  elevation: 8,
-                  shadowColor: AppColors.accent.withValues(alpha: 0.5),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onScanPressed,
-                    child: const SizedBox(
-                      width: 56,
-                      height: 56,
-                      child: Icon(
-                        Icons.crop_free_rounded,
-                        color: AppColors.onAccent,
-                        size: 26,
+              child: TactilePress(
+                pressedScale: 0.90,
+                heavyHaptic: true,
+                child: Semantics(
+                  button: true,
+                  label: 'Escanear ticket con IA',
+                  child: Material(
+                    color: AppColors.accent,
+                    shape: const CircleBorder(),
+                    elevation: 8,
+                    shadowColor: AppColors.accent.withValues(alpha: 0.55),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: onScanPressed,
+                      child: const SizedBox(
+                        width: 56,
+                        height: 56,
+                        child: Icon(
+                          Icons.crop_free_rounded,
+                          color: AppColors.onAccent,
+                          size: 26,
+                        ),
                       ),
                     ),
                   ),
@@ -100,6 +99,66 @@ class FloatingBottomDock extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DockNavItem extends StatelessWidget {
+  const _DockNavItem({
+    required this.tooltip,
+    required this.icon,
+    required this.activeIcon,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final IconData activeIcon;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TactilePress(
+      pressedScale: 0.90,
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          borderRadius: AppTokens.borderPill,
+          onTap: onTap,
+          child: SizedBox(
+            height: 56,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                AnimatedScale(
+                  scale: isSelected ? 1.1 : 1.0,
+                  duration: AppTokens.motionBase,
+                  curve: Curves.easeOutBack,
+                  child: Icon(
+                    isSelected ? activeIcon : icon,
+                    color: isSelected
+                        ? AppColors.accentText
+                        : AppColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                AnimatedContainer(
+                  duration: AppTokens.motionBase,
+                  curve: AppTokens.motionCurve,
+                  height: 3,
+                  width: isSelected ? 16 : 0,
+                  decoration: BoxDecoration(
+                    color: AppColors.accentText,
+                    borderRadius: AppTokens.borderPill,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -126,56 +185,169 @@ class PrimaryGradientButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool enabled = onPressed != null && !isLoading;
-    return Semantics(
-      button: true,
+    return TactilePress(
+      pressedScale: 0.965,
+      heavyHaptic: true,
       enabled: enabled,
-      label: label,
-      child: Opacity(
-        opacity: enabled ? 1.0 : 0.45,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: AppColors.primaryGradient,
-            borderRadius: isCompact ? AppTokens.borderPill : AppTokens.borderMd,
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius:
-                  isCompact ? AppTokens.borderPill : AppTokens.borderMd,
-              onTap: enabled ? onPressed : null,
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isCompact ? AppTokens.space12 : AppTokens.space20,
-                  vertical: isCompact ? AppTokens.space8 : AppTokens.space16,
-                ),
-                child: Row(
-                  mainAxisSize: isCompact ? MainAxisSize.min : MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    if (isLoading)
-                      const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.onAccent,
-                        ),
-                      )
-                    else if (icon != null) ...<Widget>[
-                      Icon(icon, size: 18, color: AppColors.onAccent),
-                      const SizedBox(width: AppTokens.space8),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.smMedium.copyWith(
-                          color: AppColors.onAccent,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: label,
+        child: AnimatedOpacity(
+          duration: AppTokens.motionFast,
+          opacity: enabled ? 1.0 : 0.45,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: AppColors.primaryGradient,
+              borderRadius: isCompact ? AppTokens.borderPill : AppTokens.borderMd,
+              boxShadow: enabled
+                  ? <BoxShadow>[
+                      BoxShadow(
+                        color: AppColors.accent.withValues(alpha: 0.28),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : const <BoxShadow>[],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius:
+                    isCompact ? AppTokens.borderPill : AppTokens.borderMd,
+                onTap: enabled ? onPressed : null,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isCompact ? AppTokens.space12 : AppTokens.space20,
+                    vertical: isCompact ? AppTokens.space8 : AppTokens.space16,
+                  ),
+                  child: Row(
+                    mainAxisSize: isCompact ? MainAxisSize.min : MainAxisSize.max,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      AnimatedSwitcher(
+                        duration: AppTokens.motionFast,
+                        child: isLoading
+                            ? const SizedBox(
+                                key: ValueKey<String>('loading'),
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.onAccent,
+                                ),
+                              )
+                            : icon != null
+                                ? Padding(
+                                    key: ValueKey<IconData>(icon!),
+                                    padding: const EdgeInsets.only(
+                                      right: AppTokens.space8,
+                                    ),
+                                    child: Icon(
+                                      icon,
+                                      size: 18,
+                                      color: AppColors.onAccent,
+                                    ),
+                                  )
+                                : const SizedBox.shrink(
+                                    key: ValueKey<String>('empty'),
+                                  ),
+                      ),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.smMedium.copyWith(
+                            color: AppColors.onAccent,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 3. SecondaryActionButton — Full-width rounded action button matching
+/// [PrimaryGradientButton] geometry (`borderMd`, `space16` vertical padding,
+/// `TactilePress`) for secondary and destructive actions.
+class SecondaryActionButton extends StatelessWidget {
+  const SecondaryActionButton({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.isDestructive = false,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool isDestructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool enabled = onPressed != null;
+    final Color foreground = isDestructive ? AppColors.danger : AppColors.text;
+    final Color background = isDestructive
+        ? AppColors.danger.withValues(alpha: 0.10)
+        : AppColors.surface;
+    final Color borderColor = isDestructive
+        ? AppColors.danger.withValues(alpha: 0.35)
+        : AppColors.border;
+
+    return TactilePress(
+      pressedScale: 0.965,
+      enabled: enabled,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: label,
+        child: AnimatedOpacity(
+          duration: AppTokens.motionFast,
+          opacity: enabled ? 1.0 : 0.45,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: AppTokens.borderMd,
+              border: Border.all(color: borderColor),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: AppTokens.borderMd,
+                onTap: enabled ? onPressed : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTokens.space20,
+                    vertical: AppTokens.space16,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      if (icon != null) ...<Widget>[
+                        Icon(icon, size: 18, color: foreground),
+                        const SizedBox(width: AppTokens.space8),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.smMedium.copyWith(
+                            color: foreground,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -262,35 +434,38 @@ class ProductLineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: '$productName, $quantityLabel, $formattedPrice. Toca para comparar precios',
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: AppTokens.borderMd,
-        child: InkWell(
+    return TactilePress(
+      pressedScale: 0.98,
+      child: Semantics(
+        button: true,
+        label: '$productName, $quantityLabel, $formattedPrice. Toca para comparar precios',
+        child: Material(
+          color: AppColors.surface,
           borderRadius: AppTokens.borderMd,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.space16,
-              vertical: AppTokens.space12,
-            ),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(productName, style: AppTextStyles.base),
-                      const SizedBox(height: AppTokens.space4),
-                      Text(quantityLabel, style: AppTextStyles.xs),
-                    ],
+          child: InkWell(
+            borderRadius: AppTokens.borderMd,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.space16,
+                vertical: AppTokens.space12,
+              ),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(productName, style: AppTextStyles.base),
+                        const SizedBox(height: AppTokens.space4),
+                        Text(quantityLabel, style: AppTextStyles.xs),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppTokens.space12),
-                Text(formattedPrice, style: AppTextStyles.amountAccent),
-              ],
+                  const SizedBox(width: AppTokens.space12),
+                  Text(formattedPrice, style: AppTextStyles.amountAccent),
+                ],
+              ),
             ),
           ),
         ),
@@ -352,57 +527,60 @@ class ReceiptSummaryCard extends StatelessWidget {
     final IconData icon = _categoryIcon(categorySlug);
     final Color iconColor = _categoryColor(categorySlug);
 
-    return Semantics(
-      button: true,
-      label: 'Ticket de $merchantName, $formattedDate, total $formattedTotal',
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: AppTokens.borderMd,
-        child: InkWell(
+    return TactilePress(
+      pressedScale: 0.98,
+      child: Semantics(
+        button: true,
+        label: 'Ticket de $merchantName, $formattedDate, total $formattedTotal',
+        child: Material(
+          color: AppColors.surface,
           borderRadius: AppTokens.borderMd,
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Padding(
-            padding: const EdgeInsets.all(AppTokens.space16),
-            child: Row(
-              children: <Widget>[
-                if (categorySlug != null) ...<Widget>[
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: 0.12),
-                      borderRadius: AppTokens.borderMd,
+          child: InkWell(
+            borderRadius: AppTokens.borderMd,
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Padding(
+              padding: const EdgeInsets.all(AppTokens.space16),
+              child: Row(
+                children: <Widget>[
+                  if (categorySlug != null) ...<Widget>[
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: iconColor.withValues(alpha: 0.12),
+                        borderRadius: AppTokens.borderMd,
+                      ),
+                      child: Icon(icon, color: iconColor, size: 20),
                     ),
-                    child: Icon(icon, color: iconColor, size: 20),
+                    const SizedBox(width: AppTokens.space12),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          merchantName,
+                          style: AppTextStyles.baseSemiBold,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: AppTokens.space4),
+                        Text(
+                          itemCount != null && itemCount! > 0
+                              ? '$formattedDate • $itemCount ${itemCount == 1 ? "prod." : "prods."}'
+                              : formattedDate,
+                          style: AppTextStyles.xs,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(width: AppTokens.space12),
+                  Text(formattedTotal, style: AppTextStyles.amountAccent),
                 ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        merchantName,
-                        style: AppTextStyles.baseSemiBold,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: AppTokens.space4),
-                      Text(
-                        itemCount != null && itemCount! > 0
-                            ? '$formattedDate • $itemCount ${itemCount == 1 ? "prod." : "prods."}'
-                            : formattedDate,
-                        style: AppTextStyles.xs,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppTokens.space12),
-                Text(formattedTotal, style: AppTextStyles.amountAccent),
-              ],
+              ),
             ),
           ),
         ),
@@ -411,7 +589,7 @@ class ReceiptSummaryCard extends StatelessWidget {
   }
 }
 
-/// 8. SegmentedPeriodSelector — 3-tab period switcher in S07 (Estadísticas).
+/// 8. SegmentedPeriodSelector — 3-tab period switcher with sliding pill indicator in S07.
 class SegmentedPeriodSelector extends StatelessWidget {
   const SegmentedPeriodSelector({
     required this.labels,
@@ -426,39 +604,77 @@ class SegmentedPeriodSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: List<Widget>.generate(labels.length, (int index) {
-        final bool isSelected = index == selectedIndex;
-        return Expanded(
-          child: Semantics(
-            selected: isSelected,
-            button: true,
-            child: GestureDetector(
-              onTap: () => onChanged(index),
-              child: AnimatedContainer(
-                duration: AppTokens.motionFast,
+    final int count = labels.isEmpty ? 1 : labels.length;
+    final int clampedIndex = selectedIndex.clamp(0, count - 1);
+
+    return Container(
+      padding: const EdgeInsets.all(AppTokens.space4),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppTokens.borderMd,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double segmentWidth = constraints.maxWidth / count;
+          return Stack(
+            children: <Widget>[
+              AnimatedPositioned(
+                duration: AppTokens.motionBase,
                 curve: AppTokens.motionCurve,
-                padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.surfaceElevated
-                      : Colors.transparent,
-                  borderRadius: AppTokens.borderMd,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  labels[index],
-                  style: AppTextStyles.smMedium.copyWith(
-                    color: isSelected
-                        ? AppColors.accentText
-                        : AppColors.textMuted,
+                left: clampedIndex * segmentWidth,
+                top: 0,
+                bottom: 0,
+                width: segmentWidth,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceElevated,
+                    borderRadius: AppTokens.borderSm,
+                    border: Border.all(
+                      color: AppColors.accent.withValues(alpha: 0.25),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-        );
-      }),
+              Row(
+                children: List<Widget>.generate(labels.length, (int index) {
+                  final bool isSelected = index == clampedIndex;
+                  return Expanded(
+                    child: TactilePress(
+                      pressedScale: 0.96,
+                      child: Semantics(
+                        selected: isSelected,
+                        button: true,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onChanged(index),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppTokens.space8,
+                            ),
+                            child: Center(
+                              child: AnimatedDefaultTextStyle(
+                                duration: AppTokens.motionFast,
+                                curve: AppTokens.motionCurve,
+                                style: AppTextStyles.smMedium.copyWith(
+                                  color: isSelected
+                                      ? AppColors.accentText
+                                      : AppColors.textMuted,
+                                ),
+                                child: Text(labels[index]),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -543,7 +759,7 @@ class _KpiColumn extends StatelessWidget {
           const SizedBox(height: AppTokens.space12),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value, style: AppTextStyles.baseSemiBold),
+            child: AnimatedMetricText(value, style: AppTextStyles.baseSemiBold),
           ),
           const SizedBox(height: AppTokens.space4),
           FittedBox(

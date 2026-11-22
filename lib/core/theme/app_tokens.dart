@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Spacing, radius, layout, and motion tokens for Kesta.
 /// Synchronized 1:1 with `replica/design/tokens.json`.

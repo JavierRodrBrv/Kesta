@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/tickets/presentation/screens/s01_auth_screen.dart';
 import '../../features/tickets/presentation/screens/s02_home_screen.dart';
@@ -10,6 +10,7 @@ import '../../features/tickets/presentation/screens/s07_analytics_screen.dart';
 import '../../features/tickets/presentation/screens/s08_price_history_screen.dart';
 import '../../features/tickets/presentation/screens/s09_budgets_screen.dart';
 import '../../features/tickets/presentation/screens/s10_settings_screen.dart';
+import 'app_transitions.dart';
 
 GoRouter createAppRouter({String initialLocation = '/'}) {
   return GoRouter(
@@ -17,59 +18,89 @@ GoRouter createAppRouter({String initialLocation = '/'}) {
     routes: <RouteBase>[
       GoRoute(
         path: '/auth',
-        builder: (BuildContext context, GoRouterState state) =>
-            const AuthScreen(),
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            AppPageTransitions.fade(
+          key: state.pageKey,
+          child: const AuthScreen(),
+        ),
       ),
       GoRoute(
         path: '/',
-        builder: (BuildContext context, GoRouterState state) =>
-            const HomeScreen(),
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            AppPageTransitions.fadeThrough(
+          key: state.pageKey,
+          child: const HomeScreen(),
+        ),
       ),
       GoRoute(
         path: '/scanner',
-        builder: (BuildContext context, GoRouterState state) =>
-            const ScannerScreen(),
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            AppPageTransitions.modalSlideUp(
+          key: state.pageKey,
+          child: const ScannerScreen(),
+        ),
       ),
       GoRoute(
         path: '/tickets/review',
-        builder: (BuildContext context, GoRouterState state) =>
-            const ReviewTicketScreen(),
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            AppPageTransitions.sharedAxisHorizontal(
+          key: state.pageKey,
+          child: const ReviewTicketScreen(),
+        ),
       ),
       GoRoute(
         path: '/tickets/search',
-        builder: (BuildContext context, GoRouterState state) =>
-            const SearchTicketsScreen(),
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            AppPageTransitions.modalSlideUp(
+          key: state.pageKey,
+          child: const SearchTicketsScreen(),
+        ),
       ),
       GoRoute(
         path: '/tickets/:id',
-        builder: (BuildContext context, GoRouterState state) {
+        pageBuilder: (BuildContext context, GoRouterState state) {
           final String id = state.pathParameters['id'] ?? '';
-          return TicketDetailsScreen(receiptId: id);
+          return AppPageTransitions.drillDown(
+            key: state.pageKey,
+            child: TicketDetailsScreen(receiptId: id),
+          );
         },
       ),
       GoRoute(
         path: '/analytics',
-        builder: (BuildContext context, GoRouterState state) =>
-            const AnalyticsScreen(),
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            AppPageTransitions.fadeThrough(
+          key: state.pageKey,
+          child: const AnalyticsScreen(),
+        ),
       ),
       GoRoute(
         path: '/products/:name/history',
-        builder: (BuildContext context, GoRouterState state) {
+        pageBuilder: (BuildContext context, GoRouterState state) {
           final String encoded = state.pathParameters['name'] ?? '';
-          return PriceHistoryScreen(
-            normalizedName: Uri.decodeComponent(encoded),
+          return AppPageTransitions.drillDown(
+            key: state.pageKey,
+            child: PriceHistoryScreen(
+              normalizedName: Uri.decodeComponent(encoded),
+            ),
           );
         },
       ),
       GoRoute(
         path: '/budgets',
-        builder: (BuildContext context, GoRouterState state) =>
-            const BudgetsScreen(),
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            AppPageTransitions.fadeThrough(
+          key: state.pageKey,
+          child: const BudgetsScreen(),
+        ),
       ),
       GoRoute(
         path: '/settings',
-        builder: (BuildContext context, GoRouterState state) =>
-            const SettingsScreen(),
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            AppPageTransitions.fadeThrough(
+          key: state.pageKey,
+          child: const SettingsScreen(),
+        ),
       ),
     ],
   );

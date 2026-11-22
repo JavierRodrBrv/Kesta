@@ -547,7 +547,7 @@ final class LocalMemoryTicketRepository implements TicketRepository {
     final String displayName = rawPart.isNotEmpty
         ? rawPart[0].toUpperCase() + rawPart.substring(1)
         : 'Usuario Kesta';
-    _user = UserProfile(
+    final UserProfile nextUser = UserProfile(
       id: _user.id.isNotEmpty ? _user.id : 'usr-local-01',
       email: cleanEmail,
       displayName: useSeedData ? 'Alex Rivera' : displayName,
@@ -555,7 +555,7 @@ final class LocalMemoryTicketRepository implements TicketRepository {
       defaultCurrency: 'EUR',
       planTier: 'free',
     );
-    await _persistToDisk();
+    await saveUserSession(nextUser);
     return Right<Failure, UserProfile>(_user);
   }
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
 /// Typography scale and ThemeData for Kesta.
@@ -112,6 +112,12 @@ abstract final class AppTheme {
         error: Color(0xFFDC2626),
       ),
       dividerColor: const Color(0xFFE2E8F0),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          selectedBackgroundColor: AppColors.accent,
+          selectedForegroundColor: AppColors.onAccent,
+        ),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Color(0xFFF8FAFC),
         foregroundColor: Color(0xFF0F172A),

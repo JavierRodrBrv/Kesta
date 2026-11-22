@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -42,13 +42,12 @@ class PriceHistoryScreen extends StatelessWidget {
                   SliverPadding(
                     padding: const EdgeInsets.all(AppTokens.space20),
                     sliver: SliverToBoxAdapter(
-                      child: Container(
-                        padding: const EdgeInsets.all(AppTokens.space20),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: AppTokens.borderLg,
-                        ),
-                        child: Column(
+                      child: Material(
+                        color: AppColors.surface,
+                        borderRadius: AppTokens.borderLg,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppTokens.space20),
+                          child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(history.canonicalTitle, style: AppTextStyles.lg),
@@ -107,6 +106,7 @@ class PriceHistoryScreen extends StatelessWidget {
                               },
                             ),
                           ],
+                        ),
                         ),
                       ),
                     ),

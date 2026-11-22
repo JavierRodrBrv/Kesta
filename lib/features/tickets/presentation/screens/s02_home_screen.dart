@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/kesta_motion.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../bloc/tickets_cubit.dart';
@@ -244,76 +245,82 @@ class _HomeScreenState extends State<HomeScreen> {
 
                                 // Quick Overview Banner if receipts exist
                                 if (state.receipts.isNotEmpty) ...<Widget>[
-                                  InkWell(
-                                    borderRadius: AppTokens.borderLg,
-                                    onTap: () => context.go('/analytics'),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(
-                                        AppTokens.space16,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.surface,
+                                  StaggeredReveal(
+                                    index: 0,
+                                    child: TactilePress(
+                                      pressedScale: 0.98,
+                                      child: InkWell(
                                         borderRadius: AppTokens.borderLg,
-                                        border: Border.all(
-                                          color: AppColors.border,
+                                        onTap: () => context.go('/analytics'),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(
+                                            AppTokens.space16,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.surface,
+                                            borderRadius: AppTokens.borderLg,
+                                            border: Border.all(
+                                              color: AppColors.border,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: <Widget>[
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: <Widget>[
+                                                    Text(
+                                                      'Gasto registrado en tickets',
+                                                      style: AppTextStyles.xs,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
+                                                    const SizedBox(
+                                                      height: AppTokens.space4,
+                                                    ),
+                                                    AnimatedMetricText(
+                                                      formatCents(totalSpentAll),
+                                                      style:
+                                                          AppTextStyles.amountAccent,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: AppTokens.space12,
+                                                  vertical: AppTokens.space4,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.surfaceElevated,
+                                                  borderRadius:
+                                                      AppTokens.borderPill,
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: <Widget>[
+                                                    Text(
+                                                      '${state.receipts.length} ${state.receipts.length == 1 ? "ticket" : "tickets"}',
+                                                      style: AppTextStyles.xs
+                                                          .copyWith(
+                                                        color: AppColors.accentText,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Icon(
+                                                      Icons.chevron_right_rounded,
+                                                      size: 16,
+                                                      color: AppColors.accentText,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: <Widget>[
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: <Widget>[
-                                                Text(
-                                                  'Gasto registrado en tickets',
-                                                  style: AppTextStyles.xs,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                                const SizedBox(
-                                                  height: AppTokens.space4,
-                                                ),
-                                                Text(
-                                                  formatCents(totalSpentAll),
-                                                  style:
-                                                      AppTextStyles.amountAccent,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: AppTokens.space12,
-                                              vertical: AppTokens.space4,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.surfaceElevated,
-                                              borderRadius:
-                                                  AppTokens.borderPill,
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: <Widget>[
-                                                Text(
-                                                  '${state.receipts.length} ${state.receipts.length == 1 ? "ticket" : "tickets"}',
-                                                  style: AppTextStyles.xs
-                                                      .copyWith(
-                                                    color: AppColors.accentText,
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 4),
-                                                Icon(
-                                                  Icons.chevron_right_rounded,
-                                                  size: 16,
-                                                  color: AppColors.accentText,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
                                       ),
                                     ),
                                   ),
@@ -334,55 +341,69 @@ class _HomeScreenState extends State<HomeScreen> {
                                             _categories[idx];
                                         final bool isSelected =
                                             _selectedCategorySlug == cat.slug;
-                                        return InkWell(
-                                          borderRadius: AppTokens.borderPill,
-                                          onTap: () {
-                                            setState(() {
-                                              _selectedCategorySlug = cat.slug;
-                                            });
-                                          },
-                                          child: AnimatedContainer(
-                                            duration: AppTokens.motionFast,
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: AppTokens.space12,
-                                              vertical: AppTokens.space4,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: isSelected
-                                                  ? AppColors.accent
-                                                  : AppColors.surface,
-                                              borderRadius:
-                                                  AppTokens.borderPill,
-                                              border: Border.all(
+                                        return TactilePress(
+                                          pressedScale: 0.94,
+                                          child: InkWell(
+                                            borderRadius: AppTokens.borderPill,
+                                            onTap: () {
+                                              setState(() {
+                                                _selectedCategorySlug = cat.slug;
+                                              });
+                                            },
+                                            child: AnimatedContainer(
+                                              duration: AppTokens.motionBase,
+                                              curve: AppTokens.motionCurve,
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: AppTokens.space12,
+                                                vertical: AppTokens.space4,
+                                              ),
+                                              decoration: BoxDecoration(
                                                 color: isSelected
                                                     ? AppColors.accent
-                                                    : AppColors.border,
-                                              ),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: <Widget>[
-                                                Icon(
-                                                  cat.icon,
-                                                  size: 16,
+                                                    : AppColors.surface,
+                                                borderRadius:
+                                                    AppTokens.borderPill,
+                                                border: Border.all(
                                                   color: isSelected
-                                                      ? AppColors.onAccent
-                                                      : AppColors.textMuted,
+                                                      ? AppColors.accent
+                                                      : AppColors.border,
                                                 ),
-                                                const SizedBox(width: 6),
-                                                Text(
-                                                  cat.label,
-                                                  style: AppTextStyles.xs
-                                                      .copyWith(
+                                                boxShadow: isSelected
+                                                    ? <BoxShadow>[
+                                                        BoxShadow(
+                                                          color: AppColors.accent
+                                                              .withValues(alpha: 0.3),
+                                                          blurRadius: 10,
+                                                          offset: const Offset(0, 2),
+                                                        ),
+                                                      ]
+                                                    : const <BoxShadow>[],
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: <Widget>[
+                                                  Icon(
+                                                    cat.icon,
+                                                    size: 16,
                                                     color: isSelected
                                                         ? AppColors.onAccent
-                                                        : AppColors.text,
-                                                    fontWeight: isSelected
-                                                        ? FontWeight.w600
-                                                        : FontWeight.w400,
+                                                        : AppColors.textMuted,
                                                   ),
-                                                ),
-                                              ],
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    cat.label,
+                                                    style: AppTextStyles.xs
+                                                        .copyWith(
+                                                      color: isSelected
+                                                          ? AppColors.onAccent
+                                                          : AppColors.text,
+                                                      fontWeight: isSelected
+                                                          ? FontWeight.w600
+                                                          : FontWeight.w400,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         );
@@ -450,25 +471,31 @@ class _HomeScreenState extends State<HomeScreen> {
                                   const SizedBox(height: AppTokens.space12),
                               itemBuilder: (BuildContext context, int index) {
                                 final ReceiptEntity r = filteredList[index];
-                                return ReceiptSummaryCard(
-                                  merchantName: r.merchantName,
-                                  formattedDate: r.formattedDate,
-                                  categorySlug: r.categorySlug,
-                                  categoryName: r.categoryName,
-                                  itemCount: r.items.length,
-                                  paymentMethod: r.paymentMethod,
-                                  formattedTotal: formatCents(
-                                    r.totalCents,
-                                    currency: r.currency,
+                                return StaggeredReveal(
+                                  key: ValueKey<String>(
+                                    '${_selectedCategorySlug ?? 'all'}_${r.id}',
                                   ),
-                                  onTap: () {
-                                    context.read<TicketsCubit>().selectReceipt(
-                                      r.id,
-                                    );
-                                    context.push('/tickets/${r.id}');
-                                  },
-                                  onLongPress: () =>
-                                      _showTicketOptions(context, r),
+                                  index: index + 1,
+                                  child: ReceiptSummaryCard(
+                                    merchantName: r.merchantName,
+                                    formattedDate: r.formattedDate,
+                                    categorySlug: r.categorySlug,
+                                    categoryName: r.categoryName,
+                                    itemCount: r.items.length,
+                                    paymentMethod: r.paymentMethod,
+                                    formattedTotal: formatCents(
+                                      r.totalCents,
+                                      currency: r.currency,
+                                    ),
+                                    onTap: () {
+                                      context.read<TicketsCubit>().selectReceipt(
+                                        r.id,
+                                      );
+                                      context.push('/tickets/${r.id}');
+                                    },
+                                    onLongPress: () =>
+                                        _showTicketOptions(context, r),
+                                  ),
                                 );
                               },
                             ),

@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kesta_app/core/theme/app_colors.dart';
 import 'package:kesta_app/features/tickets/data/repositories/local_memory_ticket_repository.dart';
 import 'package:kesta_app/features/tickets/domain/entities/ticket_entities.dart';
@@ -304,6 +305,30 @@ void main() {
       cubit.toggleOfflineMode(false);
       expect(cubit.state.isOfflineSimulated, isFalse);
       expect(repo.isOfflineSimulated, isFalse);
+    });
+
+    test('Local signOut followed by signIn preserves saved receipts on disk', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final LocalMemoryTicketRepository repo = LocalMemoryTicketRepository(
+        useSeedData: false,
+      );
+      final TicketsCubit cubit = TicketsCubit(repo);
+      await cubit.initialize();
+
+      await cubit.signIn(email: 'tester@kesta.app', provider: 'email');
+      cubit.startManualReceiptDraft();
+      cubit.updateDraftMerchant('Mercado Central');
+      cubit.addDraftLineItem();
+      final bool saved = await cubit.saveDraftReceipt();
+      expect(saved, isTrue);
+      expect(cubit.state.receipts.length, 1);
+
+      await cubit.signOut();
+      expect(cubit.state.receipts, isEmpty);
+
+      await cubit.signIn(email: 'tester@kesta.app', provider: 'email');
+      expect(cubit.state.receipts.length, 1);
+      expect(cubit.state.receipts.first.merchantName, 'Mercado Central');
     });
   });
 }

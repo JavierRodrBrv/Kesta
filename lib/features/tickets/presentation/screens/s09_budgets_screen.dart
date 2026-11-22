@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/kesta_motion.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../bloc/tickets_cubit.dart';
@@ -90,82 +91,84 @@ class BudgetsScreen extends StatelessWidget {
                             : (b.isWarning
                                   ? AppColors.warning
                                   : AppColors.success);
-                        return Container(
-                          padding: const EdgeInsets.all(AppTokens.space20),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: AppTokens.borderLg,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: <Widget>[
-                                  Expanded(
-                                    child: Text(
-                                      b.categoryLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.baseSemiBold,
+                        return StaggeredReveal(
+                          index: index,
+                          child: Container(
+                            padding: const EdgeInsets.all(AppTokens.space20),
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: AppTokens.borderLg,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: Text(
+                                        b.categoryLabel,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.baseSemiBold,
+                                      ),
                                     ),
-                                  ),
-                                  IconButton(
-                                    tooltip:
-                                        'Editar límite de ${b.categoryLabel}',
-                                    onPressed: () =>
-                                        _openEditLimitDialog(context, b),
-                                    icon: Icon(
-                                      Icons.edit_outlined,
-                                      size: 18,
-                                      color: AppColors.accentText,
+                                    TactilePress(
+                                      pressedScale: 0.90,
+                                      child: IconButton(
+                                        tooltip:
+                                            'Editar límite de ${b.categoryLabel}',
+                                        onPressed: () =>
+                                            _openEditLimitDialog(context, b),
+                                        icon: Icon(
+                                          Icons.edit_outlined,
+                                          size: 18,
+                                          color: AppColors.accentText,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: AppTokens.space8),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: <Widget>[
-                                  Expanded(
-                                    child: Text(
-                                      'Gastado: ${formatCents(b.currentSpentCents)}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.sm,
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppTokens.space8),
-                                  Text(
-                                    'Máx: ${formatCents(b.monthlyLimitCents)}',
-                                    style: AppTextStyles.xs,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: AppTokens.space12),
-                              ClipRRect(
-                                borderRadius: AppTokens.borderPill,
-                                child: LinearProgressIndicator(
-                                  value: b.progressRatio.clamp(0.0, 1.0),
-                                  minHeight: 8,
-                                  backgroundColor: AppColors.surfaceElevated,
-                                  color: statusColor,
+                                  ],
                                 ),
-                              ),
-                              if (b.isWarning || b.isOverBudget) ...<Widget>[
                                 const SizedBox(height: AppTokens.space8),
-                                Text(
-                                  b.isOverBudget
-                                      ? 'Has superado el límite mensual establecido.'
-                                      : 'Atención: has superado el ${b.alertThresholdPercent}% del presupuesto.',
-                                  style: AppTextStyles.xs.copyWith(
-                                    color: statusColor,
-                                  ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: Text(
+                                        'Gastado: ${formatCents(b.currentSpentCents)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.sm,
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppTokens.space8),
+                                    Text(
+                                      'Máx: ${formatCents(b.monthlyLimitCents)}',
+                                      style: AppTextStyles.xs,
+                                    ),
+                                  ],
                                 ),
+                                const SizedBox(height: AppTokens.space12),
+                                AnimatedProgressBar(
+                                  value: b.progressRatio.clamp(0.0, 1.0),
+                                  color: statusColor,
+                                  height: 8,
+                                ),
+                                if (b.isWarning || b.isOverBudget) ...<Widget>[
+                                  const SizedBox(height: AppTokens.space8),
+                                  Text(
+                                    b.isOverBudget
+                                        ? 'Has superado el límite mensual establecido.'
+                                        : 'Atención: has superado el ${b.alertThresholdPercent}% del presupuesto.',
+                                    style: AppTextStyles.xs.copyWith(
+                                      color: statusColor,
+                                    ),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         );
                       },

@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/kesta_motion.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../bloc/tickets_cubit.dart';
@@ -234,11 +235,8 @@ class AnalyticsScreen extends StatelessWidget {
                                                       width: AppTokens.space4,
                                                     ),
                                                     Flexible(
-                                                      child: Text(
+                                                      child: AnimatedMetricText(
                                                         monthYearTitle,
-                                                        maxLines: 1,
-                                                        overflow:
-                                                            TextOverflow.ellipsis,
                                                         style: AppTextStyles
                                                             .smMedium
                                                             .copyWith(
@@ -283,14 +281,17 @@ class AnalyticsScreen extends StatelessWidget {
                                   const SizedBox(height: AppTokens.space16),
                                 ],
 
-                                KpiSummaryCard(
-                                  ticketCount:
-                                      '${summary?.ticketCount ?? 0}',
-                                  totalSpent: formatCents(
-                                    summary?.totalSpentCents ?? 0,
-                                  ),
-                                  averageSpent: formatCents(
-                                    summary?.averageTicketCents ?? 0,
+                                StaggeredReveal(
+                                  index: 0,
+                                  child: KpiSummaryCard(
+                                    ticketCount:
+                                        '${summary?.ticketCount ?? 0}',
+                                    totalSpent: formatCents(
+                                      summary?.totalSpentCents ?? 0,
+                                    ),
+                                    averageSpent: formatCents(
+                                      summary?.averageTicketCents ?? 0,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -625,17 +626,10 @@ class AnalyticsScreen extends StatelessWidget {
                                                   const SizedBox(
                                                     height: AppTokens.space8,
                                                   ),
-                                                  ClipRRect(
-                                                    borderRadius:
-                                                        AppTokens.borderPill,
-                                                    child:
-                                                        LinearProgressIndicator(
-                                                      value: c.shareRatio,
-                                                      minHeight: 6,
-                                                      backgroundColor: AppColors
-                                                          .surfaceElevated,
-                                                      color: AppColors.accent,
-                                                    ),
+                                                  AnimatedProgressBar(
+                                                    value: c.shareRatio,
+                                                    color: AppColors.accent,
+                                                    height: 7,
                                                   ),
                                                 ],
                                               ),

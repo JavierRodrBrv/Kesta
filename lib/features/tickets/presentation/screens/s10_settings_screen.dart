@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
@@ -9,6 +9,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
+import '../../../../core/widgets/theme_transition_host.dart';
 import '../bloc/tickets_cubit.dart';
 import '../widgets/settings_help_modals.dart';
 
@@ -144,6 +145,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ThemeTransitionHost.watch(context);
     return BlocBuilder<TicketsCubit, TicketsState>(
       builder: (BuildContext context, TicketsState state) {
         final String locale = state.user.preferredLocale;
@@ -301,13 +303,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: AppTokens.space20),
 
                   // Preferencias y Red
-                  Container(
-                    padding: const EdgeInsets.all(AppTokens.space20),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: AppTokens.borderLg,
-                    ),
-                    child: Column(
+                  Material(
+                    color: AppColors.surface,
+                    borderRadius: AppTokens.borderLg,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppTokens.space20),
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
@@ -320,9 +321,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Text(
-                              AppStrings.themeLabel(locale),
-                              style: AppTextStyles.sm,
+                            Row(
+                              children: <Widget>[
+                                Text(
+                                  AppStrings.themeLabel(locale),
+                                  style: AppTextStyles.sm,
+                                ),
+                                const SizedBox(width: AppTokens.space8),
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 320),
+                                  switchInCurve: Curves.easeOutBack,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (
+                                    Widget child,
+                                    Animation<double> animation,
+                                  ) {
+                                    return FadeTransition(
+                                      opacity: animation,
+                                      child: ScaleTransition(
+                                        scale: animation,
+                                        child: RotationTransition(
+                                          turns: Tween<double>(
+                                            begin: 0.75,
+                                            end: 1.0,
+                                          ).animate(animation),
+                                          child: child,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: Icon(
+                                    state.user.themePreference == 'light'
+                                        ? Icons.light_mode_rounded
+                                        : (state.user.themePreference == 'system'
+                                            ? Icons.brightness_auto_rounded
+                                            : Icons.dark_mode_rounded),
+                                    key: ValueKey<String>(
+                                      state.user.themePreference,
+                                    ),
+                                    size: 18,
+                                    color: AppColors.accentText,
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: AppTokens.space8),
                             SizedBox(
@@ -344,7 +385,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ],
                                 selected: <String>{state.user.themePreference},
                                 onSelectionChanged: (Set<String> s) {
-                                  context.read<TicketsCubit>().changeThemePreference(s.first);
+                                  final String nextTheme = s.first;
+                                  final TicketsCubit cubit =
+                                      context.read<TicketsCubit>();
+                                  final ThemeTransitionHostState? host =
+                                      ThemeTransitionHost.of(context);
+                                  if (host != null) {
+                                    final Brightness systemBrightness =
+                                        WidgetsBinding.instance
+                                            .platformDispatcher
+                                            .platformBrightness;
+                                    final bool targetIsLight =
+                                        nextTheme == 'light' ||
+                                            (nextTheme == 'system' &&
+                                                systemBrightness ==
+                                                    Brightness.light);
+                                    host.switchTheme(
+                                      targetIsLight: targetIsLight,
+                                      onSwitch: () => cubit
+                                          .changeThemePreference(nextTheme),
+                                    );
+                                  } else {
+                                    cubit.changeThemePreference(nextTheme);
+                                  }
                                 },
                               ),
                             ),
@@ -448,17 +511,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ],
                     ),
+                    ),
                   ),
                   const SizedBox(height: AppTokens.space20),
 
                   // Ayuda y Legal (Tutorial, Privacidad, EULA, Contacto)
-                  Container(
-                    padding: const EdgeInsets.all(AppTokens.space20),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: AppTokens.borderLg,
-                    ),
-                    child: Column(
+                  Material(
+                    color: AppColors.surface,
+                    borderRadius: AppTokens.borderLg,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppTokens.space20),
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
@@ -628,17 +691,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ],
                     ),
+                    ),
                   ),
                   const SizedBox(height: AppTokens.space20),
 
                   // Exportación Contable
-                  Container(
-                    padding: const EdgeInsets.all(AppTokens.space20),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: AppTokens.borderLg,
-                    ),
-                    child: Column(
+                  Material(
+                    color: AppColors.surface,
+                    borderRadius: AppTokens.borderLg,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppTokens.space20),
+                      child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
@@ -670,6 +733,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ],
                     ),
+                    ),
                   ),
                   const SizedBox(height: AppTokens.space20),
 
@@ -682,29 +746,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: AppTokens.space16),
 
-                  OutlinedButton.icon(
+                  SecondaryActionButton(
+                    label: AppStrings.signOut(locale),
+                    icon: Icons.logout_rounded,
                     onPressed: () async {
                       await context.read<TicketsCubit>().signOut();
                       if (context.mounted) {
                         context.go('/auth');
                       }
                     },
-                    icon: const Icon(Icons.logout_rounded),
-                    label: Text(AppStrings.signOut(locale)),
                   ),
                   const SizedBox(height: AppTokens.space12),
-                  TextButton.icon(
+                  SecondaryActionButton(
+                    label: AppStrings.deleteAccountTitle(locale),
+                    icon: Icons.delete_forever_rounded,
+                    isDestructive: true,
                     onPressed: () => _confirmAccountDeletion(context, locale),
-                    icon: Icon(
-                      Icons.delete_forever_rounded,
-                      color: AppColors.danger,
-                    ),
-                    label: Text(
-                      AppStrings.deleteAccountTitle(locale),
-                      style: AppTextStyles.smMedium.copyWith(
-                        color: AppColors.danger,
-                      ),
-                    ),
                   ),
                 ],
               ),
