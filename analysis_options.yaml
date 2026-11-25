@@ -8,6 +8,7 @@ analyzer:
   exclude:
     - "**/*.g.dart"
     - "**/*.config.dart"
+    - "lib/l10n/*.dart"
     - build/**
     - android/**
     - ios/**

@@ -86,13 +86,16 @@ void main() {
       },
     );
 
-    test('F02-E1 Edge: unseen product still returns safe single-point history', () async {
+    test('F02-E1 Edge: unseen product returns safe empty history', () async {
       final LocalMemoryTicketRepository repo = LocalMemoryTicketRepository();
       final TicketsCubit cubit = TicketsCubit(repo);
       await cubit.initialize();
 
       await cubit.loadProductPriceHistory('producto nuevo sin historial 🎉');
-      expect(cubit.state.activePriceHistory?.observations.length, 1);
+      expect(cubit.state.activePriceHistory?.observations, isEmpty);
+      expect(cubit.state.activePriceHistory?.lowestPriceCents, 0);
+      expect(cubit.state.activePriceHistory?.highestPriceCents, 0);
+      expect(cubit.state.activePriceHistory?.lastPriceCents, 0);
     });
   });
 

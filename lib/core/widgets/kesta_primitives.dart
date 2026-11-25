@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import '../../l10n/app_localizations.dart';
+import '../localization/l10n_extension.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
+import '../theme/kesta_categories.dart';
 import 'kesta_motion.dart';
 
 /// 1. FloatingBottomDock — 3-item capsule navigation with elevated center AI Scanner button.
@@ -19,9 +22,12 @@ class FloatingBottomDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
     return Semantics(
       container: true,
-      label: 'Navegación principal',
+      label: l10n.localeName == 'en'
+          ? 'Main navigation'
+          : 'Navegación principal',
       child: SizedBox(
         height: 76,
         width: 280,
@@ -48,7 +54,7 @@ class FloatingBottomDock extends StatelessWidget {
                 children: <Widget>[
                   Expanded(
                     child: _DockNavItem(
-                      tooltip: 'Inicio',
+                      tooltip: l10n.navHome,
                       icon: Icons.home_outlined,
                       activeIcon: Icons.home_rounded,
                       isSelected: selectedIndex == 0,
@@ -58,7 +64,7 @@ class FloatingBottomDock extends StatelessWidget {
                   const SizedBox(width: 64),
                   Expanded(
                     child: _DockNavItem(
-                      tooltip: 'Estadísticas',
+                      tooltip: l10n.navAnalytics,
                       icon: Icons.bar_chart_rounded,
                       activeIcon: Icons.bar_chart_rounded,
                       isSelected: selectedIndex == 1,
@@ -75,7 +81,7 @@ class FloatingBottomDock extends StatelessWidget {
                 heavyHaptic: true,
                 child: Semantics(
                   button: true,
-                  label: 'Escanear ticket con IA',
+                  label: l10n.navScanReceipt,
                   child: Material(
                     color: AppColors.accent,
                     shape: const CircleBorder(),
@@ -368,6 +374,7 @@ class DarkTextField extends StatelessWidget {
     this.obscureText = false,
     this.suffixIcon,
     this.nestedInSurface = false,
+    this.onChanged,
     super.key,
   });
 
@@ -378,6 +385,7 @@ class DarkTextField extends StatelessWidget {
   final bool obscureText;
   final Widget? suffixIcon;
   final bool nestedInSurface;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -391,6 +399,7 @@ class DarkTextField extends StatelessWidget {
           controller: controller,
           keyboardType: keyboardType,
           obscureText: obscureText,
+          onChanged: onChanged,
           style: AppTextStyles.sm,
           decoration: InputDecoration(
             hintText: hintText,
@@ -417,6 +426,245 @@ class DarkTextField extends StatelessWidget {
   }
 }
 
+/// Option model for [KestaDropdownField].
+class KestaDropdownOption<T> {
+  const KestaDropdownOption({
+    required this.value,
+    required this.label,
+    this.icon,
+    this.subtitle,
+  });
+
+  final T value;
+  final String label;
+  final IconData? icon;
+  final String? subtitle;
+}
+
+/// 5. KestaDropdownField — Reusable Kesta-styled selector matching [DarkTextField]
+/// with a themed bottom-sheet picker.
+class KestaDropdownField<T> extends StatelessWidget {
+  const KestaDropdownField({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.nestedInSurface = false,
+    this.sheetTitle,
+    super.key,
+  });
+
+  final String label;
+  final T value;
+  final List<KestaDropdownOption<T>> options;
+  final ValueChanged<T> onChanged;
+  final bool nestedInSurface;
+  final String? sheetTitle;
+
+  Future<void> _openPicker(BuildContext context) async {
+    final T? picked = await showModalBottomSheet<T>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppTokens.radiusLg),
+        ),
+      ),
+      builder: (BuildContext sheetContext) {
+        final double maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.65;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppTokens.space20,
+                AppTokens.space12,
+                AppTokens.space20,
+                AppTokens.space20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.borderInput,
+                        borderRadius: AppTokens.borderPill,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppTokens.space16),
+                  Text(
+                    sheetTitle ?? label,
+                    style: AppTextStyles.baseSemiBold,
+                  ),
+                  const SizedBox(height: AppTokens.space12),
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: options.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppTokens.space8),
+                      itemBuilder: (BuildContext _, int index) {
+                        final KestaDropdownOption<T> opt = options[index];
+                        final bool isSelected = opt.value == value;
+                        return Material(
+                          color: isSelected
+                              ? AppColors.accent.withValues(alpha: 0.14)
+                              : AppColors.surfaceElevated,
+                          borderRadius: AppTokens.borderMd,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => Navigator.of(sheetContext).pop(opt.value),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppTokens.space12,
+                                vertical: AppTokens.space12,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: AppTokens.borderMd,
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.accentText
+                                      : AppColors.border,
+                                ),
+                              ),
+                              child: Row(
+                                children: <Widget>[
+                                  if (opt.icon != null) ...<Widget>[
+                                    Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? AppColors.accent
+                                            : AppColors.surface,
+                                        borderRadius: AppTokens.borderSm,
+                                      ),
+                                      child: Icon(
+                                        opt.icon,
+                                        size: 18,
+                                        color: isSelected
+                                            ? AppColors.onAccent
+                                            : AppColors.textMuted,
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppTokens.space12),
+                                  ],
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Text(
+                                          opt.label,
+                                          style: isSelected
+                                              ? AppTextStyles.smMedium.copyWith(
+                                                  color: AppColors.accentText,
+                                                )
+                                              : AppTextStyles.smMedium,
+                                        ),
+                                        if (opt.subtitle != null) ...<Widget>[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            opt.subtitle!,
+                                            style: AppTextStyles.xs,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  if (isSelected)
+                                    Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 20,
+                                      color: AppColors.accentText,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (picked != null && picked != value) {
+      onChanged(picked);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final KestaDropdownOption<T> current = options.firstWhere(
+      (KestaDropdownOption<T> o) => o.value == value,
+      orElse: () => options.first,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(label, style: AppTextStyles.xs),
+        const SizedBox(height: AppTokens.space4),
+        Material(
+          color: nestedInSurface ? AppColors.bg : AppColors.surface,
+          borderRadius: AppTokens.borderSm,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _openPicker(context),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.space12,
+                vertical: AppTokens.space12,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: AppTokens.borderSm,
+                border: Border.all(color: AppColors.borderInput),
+              ),
+              child: Row(
+                children: <Widget>[
+                  if (current.icon != null) ...<Widget>[
+                    Icon(
+                      current.icon,
+                      size: 18,
+                      color: AppColors.accentText,
+                    ),
+                    const SizedBox(width: AppTokens.space8),
+                  ],
+                  Expanded(
+                    child: Text(
+                      current.label,
+                      style: AppTextStyles.sm,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 20,
+                    color: AppColors.textMuted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// 6. ProductLineCard — Item row in S05 (Detalles del Ticket) that opens S08 Price History.
 class ProductLineCard extends StatelessWidget {
   const ProductLineCard({
@@ -434,11 +682,13 @@ class ProductLineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
     return TactilePress(
       pressedScale: 0.98,
       child: Semantics(
         button: true,
-        label: '$productName, $quantityLabel, $formattedPrice. Toca para comparar precios',
+        label:
+            '$productName, $quantityLabel, $formattedPrice. ${l10n.detailsProductsHint}',
         child: Material(
           color: AppColors.surface,
           borderRadius: AppTokens.borderMd,
@@ -499,39 +749,19 @@ class ReceiptSummaryCard extends StatelessWidget {
   final String? paymentMethod;
   final VoidCallback? onLongPress;
 
-  IconData _categoryIcon(String? slug) {
-    return switch (slug) {
-      'supermarket' => Icons.shopping_cart_outlined,
-      'restaurant' => Icons.restaurant_rounded,
-      'health' => Icons.medical_services_outlined,
-      'shopping' => Icons.shopping_bag_outlined,
-      'transport' => Icons.directions_car_outlined,
-      'entertainment' => Icons.movie_outlined,
-      _ => Icons.receipt_long_rounded,
-    };
-  }
-
-  Color _categoryColor(String? slug) {
-    return switch (slug) {
-      'supermarket' => const Color(0xFF10B981),
-      'restaurant' => const Color(0xFFF59E0B),
-      'health' => const Color(0xFF38BDF8),
-      'shopping' => const Color(0xFFA78BFA),
-      'transport' => const Color(0xFF818CF8),
-      _ => AppColors.accentText,
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
-    final IconData icon = _categoryIcon(categorySlug);
-    final Color iconColor = _categoryColor(categorySlug);
+    final AppLocalizations l10n = context.l10n;
+    final KestaCategoryMeta meta = kestaCategoryBySlug(categorySlug);
+    final IconData icon = meta.icon;
+    final Color iconColor = meta.badgeColor;
+    final String categoryLabel = localizedCategoryLabel(categorySlug, l10n);
 
     return TactilePress(
       pressedScale: 0.98,
       child: Semantics(
         button: true,
-        label: 'Ticket de $merchantName, $formattedDate, total $formattedTotal',
+        label: '$merchantName, $categoryLabel, $formattedDate, $formattedTotal',
         child: Material(
           color: AppColors.surface,
           borderRadius: AppTokens.borderMd,
@@ -568,7 +798,7 @@ class ReceiptSummaryCard extends StatelessWidget {
                         const SizedBox(height: AppTokens.space4),
                         Text(
                           itemCount != null && itemCount! > 0
-                              ? '$formattedDate • $itemCount ${itemCount == 1 ? "prod." : "prods."}'
+                              ? '$formattedDate • ${l10n.homeProductCount(itemCount!)}'
                               : formattedDate,
                           style: AppTextStyles.xs,
                           maxLines: 1,
@@ -694,6 +924,7 @@ class KpiSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
     return Container(
       padding: const EdgeInsets.all(AppTokens.space20),
       decoration: BoxDecoration(
@@ -706,21 +937,21 @@ class KpiSummaryCard extends StatelessWidget {
             child: _KpiColumn(
               icon: Icons.receipt_long_outlined,
               value: ticketCount,
-              label: 'Tickets',
+              label: l10n.analyticsKpiTickets,
             ),
           ),
           Expanded(
             child: _KpiColumn(
               icon: Icons.payments_outlined,
               value: totalSpent,
-              label: 'Total gastado',
+              label: l10n.analyticsKpiTotal,
             ),
           ),
           Expanded(
             child: _KpiColumn(
               icon: Icons.calculate_outlined,
               value: averageSpent,
-              label: 'Promedio',
+              label: l10n.analyticsKpiAvg,
             ),
           ),
         ],

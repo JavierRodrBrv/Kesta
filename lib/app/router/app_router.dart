@@ -10,12 +10,46 @@ import '../../features/tickets/presentation/screens/s07_analytics_screen.dart';
 import '../../features/tickets/presentation/screens/s08_price_history_screen.dart';
 import '../../features/tickets/presentation/screens/s09_budgets_screen.dart';
 import '../../features/tickets/presentation/screens/s10_settings_screen.dart';
+import '../../features/tickets/presentation/screens/s11_onboarding_screen.dart';
 import 'app_transitions.dart';
 
 GoRouter createAppRouter({String initialLocation = '/'}) {
   return GoRouter(
     initialLocation: initialLocation,
+    redirect: (BuildContext context, GoRouterState state) {
+      final String fragment = state.uri.fragment;
+      if (state.matchedLocation != '/auth-callback' &&
+          (fragment.contains('access_token=') ||
+              state.uri.host == 'auth-callback')) {
+        return fragment.isNotEmpty
+            ? '/auth-callback#$fragment'
+            : '/auth-callback';
+      }
+      return null;
+    },
     routes: <RouteBase>[
+      GoRoute(
+        path: '/auth-callback',
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            AppPageTransitions.fade(
+          key: state.pageKey,
+          child: AuthCallbackScreen(uri: state.uri),
+        ),
+      ),
+      GoRoute(
+        path: '/reset-password',
+        pageBuilder: (BuildContext context, GoRouterState state) {
+          final Map<String, String?>? extra =
+              state.extra as Map<String, String?>?;
+          return AppPageTransitions.fade(
+            key: state.pageKey,
+            child: ResetPasswordScreen(
+              recoveryAccessToken: extra?['accessToken'],
+              recoveryRefreshToken: extra?['refreshToken'],
+            ),
+          );
+        },
+      ),
       GoRoute(
         path: '/auth',
         pageBuilder: (BuildContext context, GoRouterState state) =>
@@ -75,13 +109,25 @@ GoRouter createAppRouter({String initialLocation = '/'}) {
         ),
       ),
       GoRoute(
-        path: '/products/:name/history',
+        path: '/products/history',
         pageBuilder: (BuildContext context, GoRouterState state) {
-          final String encoded = state.pathParameters['name'] ?? '';
+          final String name = state.uri.queryParameters['name'] ?? '';
           return AppPageTransitions.drillDown(
             key: state.pageKey,
             child: PriceHistoryScreen(
-              normalizedName: Uri.decodeComponent(encoded),
+              normalizedName: name,
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/products/:name/history',
+        pageBuilder: (BuildContext context, GoRouterState state) {
+          final String name = state.pathParameters['name'] ?? '';
+          return AppPageTransitions.drillDown(
+            key: state.pageKey,
+            child: PriceHistoryScreen(
+              normalizedName: name,
             ),
           );
         },
@@ -101,6 +147,17 @@ GoRouter createAppRouter({String initialLocation = '/'}) {
           key: state.pageKey,
           child: const SettingsScreen(),
         ),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        pageBuilder: (BuildContext context, GoRouterState state) {
+          final bool fromSettings =
+              state.uri.queryParameters['fromSettings'] == 'true';
+          return AppPageTransitions.modalSlideUp(
+            key: state.pageKey,
+            child: OnboardingTutorialScreen(fromSettings: fromSettings),
+          );
+        },
       ),
     ],
   );

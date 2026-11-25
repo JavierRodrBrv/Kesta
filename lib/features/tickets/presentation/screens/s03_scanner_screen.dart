@@ -6,9 +6,12 @@ import 'package:go_router/go_router.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import '../../../../core/localization/error_localizer.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../bloc/tickets_cubit.dart';
 import '../widgets/ai_scanning_modal.dart';
 
@@ -85,11 +88,24 @@ class _ScannerScreenState extends State<ScannerScreen> {
       if (!mounted) return;
       await _handleScanOutcome(ok, cubit);
     } catch (_) {
-      await _captureSamplePreset();
+      if (!mounted) return;
+      if (_isFlutterTest) {
+        await _captureSamplePreset();
+        return;
+      }
+      await _handleScanOutcome(
+        false,
+        context.read<TicketsCubit>(),
+        overrideError: context.l10n.scannerProcessError,
+      );
     }
   }
 
-  Future<void> _handleScanOutcome(bool? ok, TicketsCubit cubit) async {
+  Future<void> _handleScanOutcome(
+    bool? ok,
+    TicketsCubit cubit, {
+    String? overrideError,
+  }) async {
     if (!mounted) return;
     if (ok == true &&
         cubit.state.activeDraft != null &&
@@ -100,7 +116,13 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
     final ScanFailureAction? action = await showScanFailureBottomSheet(
       context: context,
-      errorMessage: cubit.state.errorMessage,
+      errorMessage: overrideError ??
+          localizedFailureMessage(
+            cubit.state.failure,
+            context.l10n,
+            fallback: cubit.state.errorMessage,
+          ),
+      isOffline: cubit.state.isOfflineSimulated,
     );
     if (!mounted) return;
 
@@ -164,8 +186,18 @@ class _ScannerScreenState extends State<ScannerScreen> {
       if (!mounted) return;
       await _handleScanOutcome(ok, cubit);
     } catch (_) {
-      // Fallback for test environments or desktop without hardware camera
-      await _captureSamplePreset();
+      if (!mounted) return;
+      if (_isFlutterTest) {
+        await _captureSamplePreset();
+        return;
+      }
+      await _handleScanOutcome(
+        false,
+        context.read<TicketsCubit>(),
+        overrideError: source == ImageSource.camera
+            ? context.l10n.scannerCameraError
+            : context.l10n.scannerGalleryError,
+      );
     }
   }
 
@@ -184,6 +216,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -204,8 +237,14 @@ class _ScannerScreenState extends State<ScannerScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: <Widget>[
                       IconButton(
-                        tooltip: 'Cerrar escáner',
-                        onPressed: () => context.pop(),
+                        tooltip: l10n.scannerCloseTooltip,
+                        onPressed: () {
+                          if (context.canPop()) {
+                            context.pop();
+                          } else {
+                            context.go('/');
+                          }
+                        },
                         icon: const Icon(
                           Icons.close_rounded,
                           color: Colors.white,
@@ -213,7 +252,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Alternar flash',
+                        tooltip: l10n.scannerFlashTooltip,
                         onPressed: () {
                           setState(() => _flashEnabled = !_flashEnabled);
                         },
@@ -288,8 +327,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
                           ),
                           child: Text(
                             isProcessing
-                                ? 'Leyendo productos, precios e IVA con IA...'
-                                : 'Encuadra el ticket dentro del visor',
+                                ? l10n.aiScanningSubtitle
+                                : l10n.scannerPlaceDocumentHint,
                             style: AppTextStyles.xs.copyWith(
                               color: Colors.white,
                               fontWeight: FontWeight.w500,
@@ -319,7 +358,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                         children: <Widget>[
                           // Botón galería
                           IconButton(
-                            tooltip: 'Elegir desde galería',
+                            tooltip: l10n.scannerGalleryTooltip,
                             onPressed: isProcessing
                                 ? null
                                 : () => _pickAndProcessImage(ImageSource.gallery),
@@ -330,18 +369,18 @@ class _ScannerScreenState extends State<ScannerScreen> {
                                 color: AppColors.surfaceElevated,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.photo_library_outlined,
-                                color: Colors.white,
+                                color: AppColors.text,
                                 size: 24,
                               ),
                             ),
                           ),
 
-                          // Obturador circular grande blanco
+                          // Obturador circular grande
                           Semantics(
                             button: true,
-                            label: 'Capturar ticket y extraer con IA',
+                            label: l10n.scannerCaptureTooltip,
                             child: GestureDetector(
                               onTap: isProcessing
                                   ? null
@@ -353,21 +392,21 @@ class _ScannerScreenState extends State<ScannerScreen> {
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: Colors.white,
+                                    color: AppColors.text,
                                     width: 3.5,
                                   ),
                                 ),
                                 child: DecoratedBox(
-                                  decoration: const BoxDecoration(
-                                    color: Colors.white,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.text,
                                     shape: BoxShape.circle,
                                   ),
                                   child: isProcessing
-                                      ? const Padding(
-                                          padding: EdgeInsets.all(18),
+                                      ? Padding(
+                                          padding: const EdgeInsets.all(18),
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2.5,
-                                            color: Colors.black,
+                                            color: AppColors.bg,
                                           ),
                                         )
                                       : null,
@@ -393,7 +432,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: <Widget>[
                             _CaptureModeToggle(
-                              label: 'Manual',
+                              label: l10n.scannerManualLabel,
                               isSelected: !_isAutoCapture,
                               onTap: () {
                                 setState(() => _isAutoCapture = false);
@@ -401,7 +440,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                               },
                             ),
                             _CaptureModeToggle(
-                              label: 'Captura automática',
+                              label: l10n.scannerAutoLabel,
                               isSelected: _isAutoCapture,
                               onTap: () {
                                 setState(() => _isAutoCapture = true);
@@ -419,7 +458,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                         children: <Widget>[
                           Flexible(
                             child: Text(
-                              'Kesta solo tendrá acceso a las imágenes que escanees',
+                              l10n.settingsPrivacySubtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.xs.copyWith(
@@ -467,13 +506,13 @@ class _CaptureModeToggle extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
+          color: isSelected ? AppColors.accent : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           label,
           style: AppTextStyles.xs.copyWith(
-            color: isSelected ? Colors.black : AppColors.textMuted,
+            color: isSelected ? AppColors.onAccent : AppColors.textMuted,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
           ),
         ),

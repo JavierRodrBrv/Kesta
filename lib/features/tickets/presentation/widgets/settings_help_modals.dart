@@ -2,10 +2,12 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/kesta_motion.dart';
+import '../../../../l10n/app_localizations.dart';
 import 'add_ticket_bottom_sheet.dart';
 
 /// Modal interactivo para el Tutorial de la aplicación (recreación del Onboarding original).
@@ -32,41 +34,6 @@ class _TutorialDialogContentState extends State<_TutorialDialogContent> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
 
-  static const List<Map<String, dynamic>> _slides = <Map<String, dynamic>>[
-    <String, dynamic>{
-      'badge': 'TE DAMOS LA BIENVENIDA',
-      'title': 'Tus tickets, bajo control',
-      'desc':
-          'Escanea cualquier ticket de compra y deja que la IA extraiga tienda, fecha y productos por ti. Sin teclear.',
-      'icon': Icons.document_scanner_rounded,
-      'color': Color(0xFF0B8457),
-    },
-    <String, dynamic>{
-      'badge': 'AHORRA DE VERDAD',
-      'title': 'Compara precios entre tiendas',
-      'desc':
-          'Descubre dónde compras más barato cada producto y cuánto ha subido de precio con el tiempo.',
-      'icon': Icons.trending_up_rounded,
-      'color': Color(0xFF4F67F0),
-    },
-    <String, dynamic>{
-      'badge': 'PLANIFICA',
-      'title': 'Presupuestos y categorías',
-      'desc':
-          'Fija un presupuesto mensual, clasifica tu gasto por categorías y recibe avisos antes de pasarte.',
-      'icon': Icons.pie_chart_rounded,
-      'color': Color(0xFFF59E0B),
-    },
-    <String, dynamic>{
-      'badge': 'TU PRIMER PASO',
-      'title': 'Escanea tu primer ticket',
-      'desc':
-          'Solo una foto. Nuestra IA se encarga de catalogar el comercio, los artículos y el IVA al instante.',
-      'icon': Icons.auto_awesome_rounded,
-      'color': Color(0xFF10B981),
-    },
-  ];
-
   @override
   void dispose() {
     _pageController.dispose();
@@ -75,7 +42,42 @@ class _TutorialDialogContentState extends State<_TutorialDialogContent> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isLast = _currentPage == _slides.length - 1;
+    final AppLocalizations l10n = context.l10n;
+    final List<({String badge, String title, String desc, IconData icon, Color color})>
+        slides =
+        <({String badge, String title, String desc, IconData icon, Color color})>[
+      (
+        badge: l10n.tutorialStep1Tag,
+        title: l10n.tutorialStep1Title,
+        desc: l10n.tutorialStep1Desc,
+        icon: Icons.document_scanner_rounded,
+        color: const Color(0xFF0B8457),
+      ),
+      (
+        badge: l10n.tutorialStep2Tag,
+        title: l10n.tutorialStep2Title,
+        desc: l10n.tutorialStep2Desc,
+        icon: Icons.trending_up_rounded,
+        color: const Color(0xFF4F67F0),
+      ),
+      (
+        badge: l10n.tutorialStep3Tag,
+        title: l10n.tutorialStep3Title,
+        desc: l10n.tutorialStep3Desc,
+        icon: Icons.pie_chart_rounded,
+        color: const Color(0xFFF59E0B),
+      ),
+      (
+        badge: l10n.tutorialStep4Tag,
+        title: l10n.tutorialStep4Title,
+        desc: l10n.tutorialStep4Desc,
+        icon: Icons.auto_awesome_rounded,
+        color: const Color(0xFF10B981),
+      ),
+    ];
+
+    final bool isLast = _currentPage == slides.length - 1;
+    final bool isFirst = _currentPage == 0;
 
     return Dialog(
       backgroundColor: AppColors.surface,
@@ -87,18 +89,18 @@ class _TutorialDialogContentState extends State<_TutorialDialogContent> {
           padding: const EdgeInsets.all(AppTokens.space24),
           child: Column(
             children: <Widget>[
-              // Header con botón Saltar / Cerrar
+              // Header con botón Cerrar
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
                   Text(
-                    'Paso ${_currentPage + 1} de ${_slides.length}',
+                    '${_currentPage + 1} / ${slides.length}',
                     style: AppTextStyles.xs.copyWith(color: AppColors.textMuted),
                   ),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(false),
                     child: Text(
-                      isLast ? 'Cerrar' : 'Saltar',
+                      l10n.actionClose,
                       style: AppTextStyles.xs.copyWith(color: AppColors.accentText),
                     ),
                   ),
@@ -110,28 +112,37 @@ class _TutorialDialogContentState extends State<_TutorialDialogContent> {
               Expanded(
                 child: PageView.builder(
                   controller: _pageController,
-                  itemCount: _slides.length,
+                  itemCount: slides.length,
                   onPageChanged: (int p) => setState(() => _currentPage = p),
                   itemBuilder: (BuildContext ctx, int i) {
-                    final Map<String, dynamic> slide = _slides[i];
+                    final ({
+                      String badge,
+                      String title,
+                      String desc,
+                      IconData icon,
+                      Color color,
+                    }) slide = slides[i];
                     return Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
                         _AnimatedTutorialBadge(
                           key: ValueKey<int>(i),
                           slideIndex: i,
-                          icon: slide['icon'] as IconData,
-                          color: slide['color'] as Color,
+                          icon: slide.icon,
+                          color: slide.color,
                         ),
                         const SizedBox(height: AppTokens.space16),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.surfaceElevated,
                             borderRadius: AppTokens.borderPill,
                           ),
                           child: Text(
-                            slide['badge'] as String,
+                            slide.badge,
                             style: AppTextStyles.xs.copyWith(
                               color: AppColors.accentText,
                               fontWeight: FontWeight.w600,
@@ -141,15 +152,17 @@ class _TutorialDialogContentState extends State<_TutorialDialogContent> {
                         ),
                         const SizedBox(height: AppTokens.space12),
                         Text(
-                          slide['title'] as String,
+                          slide.title,
                           textAlign: TextAlign.center,
                           style: AppTextStyles.lg,
                         ),
                         const SizedBox(height: AppTokens.space12),
                         Text(
-                          slide['desc'] as String,
+                          slide.desc,
                           textAlign: TextAlign.center,
-                          style: AppTextStyles.sm.copyWith(color: AppColors.textMuted),
+                          style: AppTextStyles.sm.copyWith(
+                            color: AppColors.textMuted,
+                          ),
                         ),
                       ],
                     );
@@ -161,7 +174,7 @@ class _TutorialDialogContentState extends State<_TutorialDialogContent> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List<Widget>.generate(
-                  _slides.length,
+                  slides.length,
                   (int i) => AnimatedContainer(
                     duration: const Duration(milliseconds: 250),
                     margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -179,51 +192,82 @@ class _TutorialDialogContentState extends State<_TutorialDialogContent> {
               const SizedBox(height: AppTokens.space20),
 
               // Bottom Actions
-              SizedBox(
-                width: double.infinity,
-                child: isLast
-                    ? ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.accent,
-                          foregroundColor: AppColors.onAccent,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: AppTokens.borderMd,
-                          ),
+              Row(
+                children: <Widget>[
+                  if (!isFirst) ...<Widget>[
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.text,
+                        side: BorderSide(color: AppColors.border),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppTokens.space16,
+                          vertical: 14,
                         ),
-                        onPressed: () {
-                          Navigator.of(context).pop(true);
-                        },
-                        icon: const Icon(Icons.camera_alt_rounded),
-                        label: Text(
-                          'Escanear mi primer ticket',
-                          style: AppTextStyles.baseSemiBold.copyWith(
-                            color: AppColors.onAccent,
-                          ),
-                        ),
-                      )
-                    : ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.accent,
-                          foregroundColor: AppColors.onAccent,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: AppTokens.borderMd,
-                          ),
-                        ),
-                        onPressed: () {
-                          _pageController.nextPage(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeInOut,
-                          );
-                        },
-                        child: Text(
-                          'Siguiente',
-                          style: AppTextStyles.baseSemiBold.copyWith(
-                            color: AppColors.onAccent,
-                          ),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppTokens.borderMd,
                         ),
                       ),
+                      onPressed: () {
+                        _pageController.previousPage(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOut,
+                        );
+                      },
+                      child: Text(
+                        l10n.actionPrevious,
+                        style: AppTextStyles.smMedium,
+                      ),
+                    ),
+                    const SizedBox(width: AppTokens.space12),
+                  ],
+                  Expanded(
+                    child: isLast
+                        ? ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.accent,
+                              foregroundColor: AppColors.onAccent,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: AppTokens.borderMd,
+                              ),
+                            ),
+                            onPressed: () {
+                              Navigator.of(context).pop(true);
+                            },
+                            icon: const Icon(Icons.camera_alt_rounded),
+                            label: Text(
+                              l10n.tutorialStartScanning,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.baseSemiBold.copyWith(
+                                color: AppColors.onAccent,
+                              ),
+                            ),
+                          )
+                        : ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.accent,
+                              foregroundColor: AppColors.onAccent,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: AppTokens.borderMd,
+                              ),
+                            ),
+                            onPressed: () {
+                              _pageController.nextPage(
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeInOut,
+                              );
+                            },
+                            child: Text(
+                              l10n.actionNext,
+                              style: AppTextStyles.baseSemiBold.copyWith(
+                                color: AppColors.onAccent,
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -570,6 +614,8 @@ class _ArcRingPainter extends CustomPainter {
 
 /// Modal de Política de Privacidad (RGPD)
 Future<void> showPrivacyModal(BuildContext context) async {
+  final AppLocalizations l10n = context.l10n;
+  final bool isEn = l10n.localeName == 'en';
   await showModalBottomSheet<void>(
     context: context,
     backgroundColor: AppColors.surface,
@@ -600,8 +646,16 @@ Future<void> showPrivacyModal(BuildContext context) async {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
-                Text('Política de Privacidad', style: AppTextStyles.lg),
+                Expanded(
+                  child: Text(
+                    l10n.settingsPrivacyTitle,
+                    style: AppTextStyles.lg,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 IconButton(
+                  tooltip: l10n.actionClose,
                   icon: Icon(Icons.close_rounded, color: AppColors.textMuted),
                   onPressed: () => Navigator.of(ctx).pop(),
                 ),
@@ -611,64 +665,123 @@ Future<void> showPrivacyModal(BuildContext context) async {
             Expanded(
               child: ListView(
                 controller: scroll,
-                children: <Widget>[
-                  Text(
-                    'Última actualización: 2026-11-03\n',
-                    style: AppTextStyles.xs,
-                  ),
-                  Text(
-                    '1. Responsable del Tratamiento',
-                    style: AppTextStyles.baseSemiBold,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Kesta App ("nosotros", "la aplicación") trata tus datos con la máxima confidencialidad bajo los principios del Reglamento General de Protección de Datos (RGPD UE 2016/679).\n',
-                    style: AppTextStyles.sm,
-                  ),
-                  Text(
-                    '2. Datos que Recopilamos',
-                    style: AppTextStyles.baseSemiBold,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '• Información de Cuenta: Nombre y correo electrónico facilitados al autenticarte con Google o email.\n'
-                    '• Datos de Tickets: Fotografías de recibos, importes totales, desgloses de artículos, comercio y desglose de IVA.\n'
-                    '• Preferencias de Usuario: Idioma, moneda por defecto y preferencia de tema visual.\n',
-                    style: AppTextStyles.sm,
-                  ),
-                  Text(
-                    '3. Procesamiento y Extracción con Inteligencia Artificial',
-                    style: AppTextStyles.baseSemiBold,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Las imágenes de los tickets se envían de forma cifrada mediante TLS 1.3 a nuestra Edge Function privada en Supabase para el procesamiento OCR e IA generativa.\n'
-                    '• No vendemos ni compartimos tus fotos con empresas de publicidad.\n'
-                    '• Las imágenes se procesan exclusivamente para generar tu desglose de gastos personal.\n',
-                    style: AppTextStyles.sm,
-                  ),
-                  Text(
-                    '4. Modo Sin Conexión (Offline-First)',
-                    style: AppTextStyles.baseSemiBold,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Cuando el modo sin conexión está activado, tus tickets y analíticas permanecen exclusivamente almacenados en tu dispositivo móvil sin comunicación con servidores externos.\n',
-                    style: AppTextStyles.sm,
-                  ),
-                  Text(
-                    '5. Tus Derechos y Borrado Total de Datos',
-                    style: AppTextStyles.baseSemiBold,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Tienes derecho a acceder, exportar en CSV y eliminar tus datos permanentemente en cualquier momento.\n'
-                    'Puedes usar el botón "Eliminar cuenta y datos" en Ajustes para borrar de forma irreversible todos tus tickets de la nube y del dispositivo.\n\n'
-                    'Contacto DPO: andaluzcode@gmail.com',
-                    style: AppTextStyles.sm,
-                  ),
-                  const SizedBox(height: 32),
-                ],
+                children: isEn
+                    ? <Widget>[
+                        Text(
+                          'Last updated: 2026-11-03\n',
+                          style: AppTextStyles.xs,
+                        ),
+                        Text(
+                          '1. Data Controller',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Kesta App ("we", "the app") processes your personal data with strict confidentiality in compliance with the General Data Protection Regulation (EU GDPR 2016/679).\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '2. Data We Collect',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '• Account Information: Name and email address provided when signing in with Google or email.\n'
+                          '• Receipt Data: Photos of receipts, total amounts, line items, store names, and VAT breakdown.\n'
+                          '• User Preferences: Language, default currency, and visual theme preference.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '3. AI Processing and Extraction',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Receipt images are transmitted encrypted via TLS 1.3 to our private Supabase Edge Function for OCR and generative AI extraction.\n'
+                          '• We never sell or share your photos with advertising companies.\n'
+                          '• Images are processed exclusively to generate your personal spending breakdown.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '4. Offline-First Mode',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'When offline mode is active, your receipts and analytics remain stored exclusively on your mobile device without communicating with external servers.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '5. Your Rights & Full Data Deletion',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'You have the right to access, export to CSV, and permanently delete your data at any time.\n'
+                          'You can use the "Delete account and data" button in Settings to irreversibly erase all your receipts from both the cloud and your device.\n\n'
+                          'DPO Contact: andaluzcode@gmail.com',
+                          style: AppTextStyles.sm,
+                        ),
+                        const SizedBox(height: 32),
+                      ]
+                    : <Widget>[
+                        Text(
+                          'Última actualización: 2026-11-03\n',
+                          style: AppTextStyles.xs,
+                        ),
+                        Text(
+                          '1. Responsable del Tratamiento',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Kesta App ("nosotros", "la aplicación") trata tus datos con la máxima confidencialidad bajo los principios del Reglamento General de Protección de Datos (RGPD UE 2016/679).\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '2. Datos que Recopilamos',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '• Información de Cuenta: Nombre y correo electrónico facilitados al autenticarte con Google o email.\n'
+                          '• Datos de Tickets: Fotografías de recibos, importes totales, desgloses de artículos, comercio y desglose de IVA.\n'
+                          '• Preferencias de Usuario: Idioma, moneda por defecto y preferencia de tema visual.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '3. Procesamiento y Extracción con Inteligencia Artificial',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Las imágenes de los tickets se envían de forma cifrada mediante TLS 1.3 a nuestra Edge Function privada en Supabase para el procesamiento OCR e IA generativa.\n'
+                          '• No vendemos ni compartimos tus fotos con empresas de publicidad.\n'
+                          '• Las imágenes se procesan exclusivamente para generar tu desglose de gastos personal.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '4. Modo Sin Conexión (Offline-First)',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Cuando el modo sin conexión está activado, tus tickets y analíticas permanecen exclusivamente almacenados en tu dispositivo móvil sin comunicación con servidores externos.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '5. Tus Derechos y Borrado Total de Datos',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Tienes derecho a acceder, exportar en CSV y eliminar tus datos permanentemente en cualquier momento.\n'
+                          'Puedes usar el botón "Eliminar cuenta y datos" en Ajustes para borrar de forma irreversible todos tus tickets de la nube y del dispositivo.\n\n'
+                          'Contacto DPO: andaluzcode@gmail.com',
+                          style: AppTextStyles.sm,
+                        ),
+                        const SizedBox(height: 32),
+                      ],
               ),
             ),
           ],
@@ -680,6 +793,8 @@ Future<void> showPrivacyModal(BuildContext context) async {
 
 /// Modal de Términos de Licencia de Usuario Final (EULA)
 Future<void> showEulaModal(BuildContext context) async {
+  final AppLocalizations l10n = context.l10n;
+  final bool isEn = l10n.localeName == 'en';
   await showModalBottomSheet<void>(
     context: context,
     backgroundColor: AppColors.surface,
@@ -710,8 +825,16 @@ Future<void> showEulaModal(BuildContext context) async {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
-                Text('EULA — Condiciones de Uso', style: AppTextStyles.lg),
+                Expanded(
+                  child: Text(
+                    l10n.settingsEulaTitle,
+                    style: AppTextStyles.lg,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 IconButton(
+                  tooltip: l10n.actionClose,
                   icon: Icon(Icons.close_rounded, color: AppColors.textMuted),
                   onPressed: () => Navigator.of(ctx).pop(),
                 ),
@@ -721,58 +844,111 @@ Future<void> showEulaModal(BuildContext context) async {
             Expanded(
               child: ListView(
                 controller: scroll,
-                children: <Widget>[
-                  Text(
-                    'Acuerdo de Licencia para el Usuario Final (EULA)\n',
-                    style: AppTextStyles.xs,
-                  ),
-                  Text(
-                    '1. Concesión de Licencia',
-                    style: AppTextStyles.baseSemiBold,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Kesta concede al usuario una licencia limitada, revocable, no exclusiva e intransferible para descargar, instalar y utilizar la aplicación para fines de gestión personal o profesional de gastos.\n',
-                    style: AppTextStyles.sm,
-                  ),
-                  Text(
-                    '2. Propiedad de los Datos',
-                    style: AppTextStyles.baseSemiBold,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Usted conserva todos los derechos y propiedad sobre las fotos de sus recibos, facturas y datos contables extraídos. Kesta no reclama ningún derecho de autor ni titularidad sobre su información financiera.\n',
-                    style: AppTextStyles.sm,
-                  ),
-                  Text(
-                    '3. Exención de Responsabilidad Tributaria',
-                    style: AppTextStyles.baseSemiBold,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'La aplicación utiliza modelos de visión por inteligencia artificial para sugerir tipos impositivos y desgloses de IVA. El usuario es responsable de verificar la exactitud de los importes y de cumplir con las obligaciones tributarias de su jurisdicción (AEAT u organismos equivalentes).\n',
-                    style: AppTextStyles.sm,
-                  ),
-                  Text(
-                    '4. Uso Aceptable y Cuotas',
-                    style: AppTextStyles.baseSemiBold,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'El servicio Freemium está sujeto a políticas de uso razonable para evitar abusos o ataques de denegación de servicio contra los motores de IA.\n',
-                    style: AppTextStyles.sm,
-                  ),
-                  Text(
-                    '5. Contacto Legal',
-                    style: AppTextStyles.baseSemiBold,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Para consultas legales o notificaciones relativas a este contrato: legal@kestaapp.com',
-                    style: AppTextStyles.sm,
-                  ),
-                  const SizedBox(height: 32),
-                ],
+                children: isEn
+                    ? <Widget>[
+                        Text(
+                          'End-User License Agreement (EULA)\n',
+                          style: AppTextStyles.xs,
+                        ),
+                        Text(
+                          '1. License Grant',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Kesta grants you a limited, revocable, non-exclusive, non-transferable license to download, install, and use the app for personal or professional expense tracking.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '2. Data Ownership',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'You retain all rights and ownership over your receipt photos, invoices, and extracted accounting records. Kesta claims no copyright or ownership over your financial data.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '3. Tax & Accounting Disclaimer',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'The app uses AI vision models to suggest tax rates and VAT breakdowns. You are responsible for verifying the accuracy of extracted amounts and complying with tax regulations in your jurisdiction.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '4. Fair Use & Quotas',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'The Freemium service is subject to fair-use policies to prevent abuse or denial-of-service attacks against AI processing backends.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '5. Legal Contact',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'For legal inquiries or notices regarding this agreement: legal@kestaapp.com',
+                          style: AppTextStyles.sm,
+                        ),
+                        const SizedBox(height: 32),
+                      ]
+                    : <Widget>[
+                        Text(
+                          'Acuerdo de Licencia para el Usuario Final (EULA)\n',
+                          style: AppTextStyles.xs,
+                        ),
+                        Text(
+                          '1. Concesión de Licencia',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Kesta concede al usuario una licencia limitada, revocable, no exclusiva e intransferible para descargar, instalar y utilizar la aplicación para fines de gestión personal o profesional de gastos.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '2. Propiedad de los Datos',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Usted conserva todos los derechos y propiedad sobre las fotos de sus recibos, facturas y datos contables extraídos. Kesta no reclama ningún derecho de autor ni titularidad sobre su información financiera.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '3. Exención de Responsabilidad Tributaria',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'La aplicación utiliza modelos de visión por inteligencia artificial para sugerir tipos impositivos y desgloses de IVA. El usuario es responsable de verificar la exactitud de los importes y de cumplir con las obligaciones tributarias de su jurisdicción (AEAT u organismos equivalentes).\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '4. Uso Aceptable y Cuotas',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'El servicio Freemium está sujeto a políticas de uso razonable para evitar abusos o ataques de denegación de servicio contra los motores de IA.\n',
+                          style: AppTextStyles.sm,
+                        ),
+                        Text(
+                          '5. Contacto Legal',
+                          style: AppTextStyles.baseSemiBold,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Para consultas legales o notificaciones relativas a este contrato: legal@kestaapp.com',
+                          style: AppTextStyles.sm,
+                        ),
+                        const SizedBox(height: 32),
+                      ],
               ),
             ),
           ],
@@ -785,13 +961,14 @@ Future<void> showEulaModal(BuildContext context) async {
 /// Modal de Contáctanos
 Future<void> showContactModal(BuildContext context) async {
   const String supportEmail = 'andaluzcode@gmail.com';
+  final AppLocalizations l10n = context.l10n;
 
   Future<void> launchSupportEmail() async {
     final Uri emailUri = Uri(
       scheme: 'mailto',
       path: supportEmail,
       queryParameters: <String, String>{
-        'subject': 'Consulta SmartTickets',
+        'subject': 'Consulta KestaApp',
       },
     );
     try {
@@ -806,8 +983,10 @@ Future<void> showContactModal(BuildContext context) async {
             SnackBar(
               backgroundColor: AppColors.accent,
               content: Text(
-                'No se pudo abrir la app de correo. Dirección copiada: $supportEmail',
-                style: AppTextStyles.smMedium,
+                l10n.contactMailCopiedFallback,
+                style: AppTextStyles.smMedium.copyWith(
+                  color: AppColors.onAccent,
+                ),
               ),
             ),
           );
@@ -820,8 +999,10 @@ Future<void> showContactModal(BuildContext context) async {
           SnackBar(
             backgroundColor: AppColors.accent,
             content: Text(
-              'Dirección copiada: $supportEmail. ¡Escríbenos!',
-              style: AppTextStyles.smMedium,
+              l10n.contactMailCopiedFallback,
+              style: AppTextStyles.smMedium.copyWith(
+                color: AppColors.onAccent,
+              ),
             ),
           ),
         );
@@ -854,62 +1035,17 @@ Future<void> showContactModal(BuildContext context) async {
             ),
             const SizedBox(height: AppTokens.space16),
             Text(
-              'Contáctanos',
+              l10n.contactModalTitle,
               textAlign: TextAlign.center,
               style: AppTextStyles.lg,
             ),
             const SizedBox(height: AppTokens.space8),
             Text(
-              '¿Tienes dudas, sugerencias o has detectado algún problema? Estamos aquí para ayudarte.',
+              l10n.contactModalDesc,
               textAlign: TextAlign.center,
               style: AppTextStyles.sm.copyWith(color: AppColors.textMuted),
             ),
-            const SizedBox(height: AppTokens.space20),
-            InkWell(
-              borderRadius: AppTokens.borderMd,
-              onTap: () async {
-                Navigator.of(ctx).pop();
-                await launchSupportEmail();
-              },
-              child: Container(
-                padding: const EdgeInsets.all(AppTokens.space16),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
-                  borderRadius: AppTokens.borderMd,
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Icon(Icons.email_rounded, color: AppColors.accentText),
-                    const SizedBox(width: AppTokens.space12),
-                    Expanded(
-                      child: Text(
-                        supportEmail,
-                        style: AppTextStyles.baseSemiBold,
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.copy_rounded, color: AppColors.textMuted),
-                      tooltip: 'Copiar correo',
-                      onPressed: () {
-                        Clipboard.setData(const ClipboardData(text: supportEmail));
-                        Navigator.of(ctx).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: AppColors.accent,
-                            content: Text(
-                              'Correo copiado al portapapeles: $supportEmail',
-                              style: AppTextStyles.smMedium,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: AppTokens.space20),
+            const SizedBox(height: AppTokens.space24),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.accent,
@@ -923,10 +1059,12 @@ Future<void> showContactModal(BuildContext context) async {
                 Navigator.of(ctx).pop();
                 await launchSupportEmail();
               },
-              icon: const Icon(Icons.send_rounded),
+              icon: const Icon(Icons.email_rounded),
               label: Text(
-                'Abrir app de correo ($supportEmail)',
-                style: AppTextStyles.baseSemiBold,
+                l10n.contactOpenMailApp,
+                style: AppTextStyles.baseSemiBold.copyWith(
+                  color: AppColors.onAccent,
+                ),
               ),
             ),
           ],

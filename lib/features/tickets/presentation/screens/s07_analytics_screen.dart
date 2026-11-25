@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/kesta_motion.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
+import '../../../../core/widgets/theme_transition_host.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../bloc/tickets_cubit.dart';
 import '../widgets/add_ticket_bottom_sheet.dart';
@@ -14,10 +17,20 @@ import '../widgets/add_ticket_bottom_sheet.dart';
 class AnalyticsScreen extends StatelessWidget {
   const AnalyticsScreen({super.key});
 
-  static const List<String> _monthNamesFull = <String>[
+  static const List<String> _monthNamesEs = <String>[
     'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
     'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
   ];
+
+  static const List<String> _monthNamesEn = <String>[
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
+  static List<String> _monthNames(AppLocalizations l10n) =>
+      l10n.localeName.toLowerCase().startsWith('en')
+          ? _monthNamesEn
+          : _monthNamesEs;
 
   void _showMonthPicker(BuildContext context, AnalyticsSummary summary) {
     if (summary.availableMonths.isEmpty) return;
@@ -28,6 +41,8 @@ class AnalyticsScreen extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (BuildContext ctx) {
+        final AppLocalizations l10n = ctx.l10n;
+        final List<String> months = _monthNames(l10n);
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(
@@ -39,7 +54,7 @@ class AnalyticsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'Seleccionar Mes',
+                  l10n.analyticsSelectMonthTitle,
                   style: AppTextStyles.baseSemiBold,
                 ),
                 const SizedBox(height: AppTokens.space12),
@@ -56,8 +71,7 @@ class AnalyticsScreen extends StatelessWidget {
                       final bool isSelected = summary.referenceDate != null &&
                           summary.referenceDate!.year == m.year &&
                           summary.referenceDate!.month == m.month;
-                      final String label =
-                          '${_monthNamesFull[m.month - 1]} ${m.year}';
+                      final String label = '${months[m.month - 1]} ${m.year}';
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(
@@ -94,6 +108,9 @@ class AnalyticsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    ThemeTransitionHost.watch(context);
+    final AppLocalizations l10n = context.l10n;
+    final List<String> months = _monthNames(l10n);
     return BlocBuilder<TicketsCubit, TicketsState>(
       builder: (BuildContext context, TicketsState state) {
         final AnalyticsSummary? summary = state.analyticsSummary;
@@ -105,10 +122,9 @@ class AnalyticsScreen extends StatelessWidget {
 
         final DateTime refDate = summary?.referenceDate ?? DateTime.now();
         final String monthYearTitle = switch (state.selectedPeriod) {
-          AnalyticsPeriod.month =>
-            '${_monthNamesFull[refDate.month - 1]} ${refDate.year}',
-          AnalyticsPeriod.year => 'Año ${refDate.year}',
-          AnalyticsPeriod.all => 'Histórico Completo',
+          AnalyticsPeriod.month => '${months[refDate.month - 1]} ${refDate.year}',
+          AnalyticsPeriod.year => l10n.analyticsYearLabel(refDate.year),
+          AnalyticsPeriod.all => l10n.analyticsFullHistory,
         };
 
         final bool hasData = summary != null && summary.ticketCount > 0;
@@ -124,8 +140,16 @@ class AnalyticsScreen extends StatelessWidget {
                     constraints: const BoxConstraints(
                       maxWidth: AppTokens.maxContentWidth,
                     ),
-                    child: CustomScrollView(
-                      slivers: <Widget>[
+                    child: RefreshIndicator(
+                      color: AppColors.accentText,
+                      backgroundColor: AppColors.surface,
+                      onRefresh: () =>
+                          context.read<TicketsCubit>().syncWithCloud(),
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        slivers: <Widget>[
                         SliverPadding(
                           padding: const EdgeInsets.fromLTRB(
                             AppTokens.space20,
@@ -142,11 +166,11 @@ class AnalyticsScreen extends StatelessWidget {
                                   children: <Widget>[
                                     const SizedBox(width: 40),
                                     Text(
-                                      'Estadísticas',
+                                      l10n.analyticsTitle,
                                       style: AppTextStyles.baseSemiBold,
                                     ),
                                     IconButton(
-                                      tooltip: 'Configurar presupuestos',
+                                      tooltip: l10n.analyticsBudgetsTooltip,
                                       onPressed: () =>
                                           context.push('/budgets'),
                                       icon: Icon(
@@ -158,10 +182,10 @@ class AnalyticsScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: AppTokens.space12),
                                 SegmentedPeriodSelector(
-                                  labels: const <String>[
-                                    'Mes',
-                                    'Año',
-                                    'Todo',
+                                  labels: <String>[
+                                    l10n.analyticsPeriodMonth,
+                                    l10n.analyticsPeriodYear,
+                                    l10n.analyticsPeriodAll,
                                   ],
                                   selectedIndex: periodIdx,
                                   onChanged: (int index) {
@@ -202,7 +226,7 @@ class AnalyticsScreen extends StatelessWidget {
                                             color: AppColors.text,
                                             size: 22,
                                           ),
-                                          tooltip: 'Mes anterior',
+                                          tooltip: l10n.actionPrevious,
                                           onPressed: () => context
                                               .read<TicketsCubit>()
                                               .previousAnalyticsMonth(),
@@ -270,7 +294,7 @@ class AnalyticsScreen extends StatelessWidget {
                                             color: AppColors.text,
                                             size: 22,
                                           ),
-                                          tooltip: 'Mes siguiente',
+                                          tooltip: l10n.actionNext,
                                           onPressed: () => context
                                               .read<TicketsCubit>()
                                               .nextAnalyticsMonth(),
@@ -288,9 +312,11 @@ class AnalyticsScreen extends StatelessWidget {
                                         '${summary?.ticketCount ?? 0}',
                                     totalSpent: formatCents(
                                       summary?.totalSpentCents ?? 0,
+                                      currency: state.user.defaultCurrency,
                                     ),
                                     averageSpent: formatCents(
                                       summary?.averageTicketCents ?? 0,
+                                      currency: state.user.defaultCurrency,
                                     ),
                                   ),
                                 ),
@@ -323,15 +349,13 @@ class AnalyticsScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(height: AppTokens.space12),
                                     Text(
-                                      'Sin gastos registrados en $monthYearTitle',
+                                      l10n.analyticsEmptyTitle,
                                       style: AppTextStyles.baseSemiBold,
                                       textAlign: TextAlign.center,
                                     ),
                                     const SizedBox(height: AppTokens.space8),
                                     Text(
-                                      summary?.availableMonths.isNotEmpty == true
-                                          ? 'Tienes tickets registrados en otros períodos.'
-                                          : 'Escanea tickets para ver aquí tu resumen financiero detallado.',
+                                      l10n.analyticsEmptySubtitle,
                                       style: AppTextStyles.xs,
                                       textAlign: TextAlign.center,
                                     ),
@@ -360,8 +384,8 @@ class AnalyticsScreen extends StatelessWidget {
                                               Icons.all_inclusive_rounded,
                                               size: 16,
                                             ),
-                                            label: const Text(
-                                              'Ver histórico completo',
+                                            label: Text(
+                                              l10n.analyticsFullHistory,
                                             ),
                                           ),
                                         if (summary != null &&
@@ -388,7 +412,7 @@ class AnalyticsScreen extends StatelessWidget {
                                               size: 16,
                                             ),
                                             label: Text(
-                                              'Ir a ${_monthNamesFull[summary.availableMonths.first.month - 1]} ${summary.availableMonths.first.year}',
+                                              '${months[summary.availableMonths.first.month - 1]} ${summary.availableMonths.first.year}',
                                             ),
                                           ),
                                       ],
@@ -408,7 +432,7 @@ class AnalyticsScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Text(
-                                    'Tiendas',
+                                    l10n.analyticsStoresHeader,
                                     style: AppTextStyles.baseSemiBold,
                                   ),
                                   const SizedBox(height: AppTokens.space12),
@@ -432,7 +456,7 @@ class AnalyticsScreen extends StatelessWidget {
                                                     CrossAxisAlignment.start,
                                                 children: <Widget>[
                                                   Text(
-                                                    'Tienda más visitada',
+                                                    l10n.analyticsMostVisited,
                                                     style: AppTextStyles.xs,
                                                   ),
                                                   const SizedBox(
@@ -465,7 +489,9 @@ class AnalyticsScreen extends StatelessWidget {
                                                     AppTokens.borderPill,
                                               ),
                                               child: Text(
-                                                '${summary.mostVisitedStoreCount} ${summary.mostVisitedStoreCount == 1 ? "ticket" : "tickets"}',
+                                                l10n.analyticsVisitsCount(
+                                                  summary.mostVisitedStoreCount,
+                                                ),
                                                 style: AppTextStyles.smMedium
                                                     .copyWith(
                                                   color: AppColors.accentText,
@@ -493,7 +519,7 @@ class AnalyticsScreen extends StatelessWidget {
                                                     CrossAxisAlignment.start,
                                                 children: <Widget>[
                                                   Text(
-                                                    'Tienda con mayor gasto',
+                                                    l10n.analyticsMostExpensive,
                                                     style: AppTextStyles.xs,
                                                   ),
                                                   const SizedBox(
@@ -516,6 +542,8 @@ class AnalyticsScreen extends StatelessWidget {
                                             Text(
                                               formatCents(
                                                 summary.mostExpensiveStoreCents,
+                                                currency:
+                                                    state.user.defaultCurrency,
                                               ),
                                               style:
                                                   AppTextStyles.amountAccent,
@@ -527,7 +555,7 @@ class AnalyticsScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: AppTokens.space24),
                                   Text(
-                                    'Gastos por mes',
+                                    l10n.analyticsByMonthHeader,
                                     style: AppTextStyles.baseSemiBold,
                                   ),
                                   const SizedBox(height: AppTokens.space12),
@@ -557,7 +585,12 @@ class AnalyticsScreen extends StatelessWidget {
                                                     style: AppTextStyles.base,
                                                   ),
                                                   Text(
-                                                    formatCents(pt.totalCents),
+                                                    formatCents(
+                                                      pt.totalCents,
+                                                      currency: state
+                                                          .user
+                                                          .defaultCurrency,
+                                                    ),
                                                     style: AppTextStyles
                                                         .amountAccent,
                                                   ),
@@ -570,7 +603,7 @@ class AnalyticsScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: AppTokens.space24),
                                   Text(
-                                    'Distribución por categoría',
+                                    l10n.analyticsByCategoryHeader,
                                     style: AppTextStyles.baseSemiBold,
                                   ),
                                   const SizedBox(height: AppTokens.space12),
@@ -602,7 +635,13 @@ class AnalyticsScreen extends StatelessWidget {
                                                     children: <Widget>[
                                                       Expanded(
                                                         child: Text(
-                                                          c.categoryName,
+                                                          c.categorySlug
+                                                                  .isNotEmpty
+                                                              ? localizedCategoryLabel(
+                                                                  c.categorySlug,
+                                                                  l10n,
+                                                                )
+                                                              : c.categoryName,
                                                           maxLines: 1,
                                                           overflow:
                                                               TextOverflow
@@ -617,7 +656,11 @@ class AnalyticsScreen extends StatelessWidget {
                                                       ),
                                                       Text(
                                                         formatCents(
-                                                            c.totalCents),
+                                                          c.totalCents,
+                                                          currency: state
+                                                              .user
+                                                              .defaultCurrency,
+                                                        ),
                                                         style: AppTextStyles
                                                             .amountAccent,
                                                       ),
@@ -643,6 +686,7 @@ class AnalyticsScreen extends StatelessWidget {
                             ),
                           ),
                       ],
+                    ),
                     ),
                   ),
                 ),

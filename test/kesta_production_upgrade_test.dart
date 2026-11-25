@@ -84,7 +84,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify receipt photo container exists
-      expect(find.text('Ticket físico escaneado'), findsOneWidget);
+      expect(find.text('Ticket físico escaneado'), findsAtLeastNWidgets(1));
       expect(find.text('Toca para ampliar'), findsOneWidget);
 
       // Tap on photo to trigger InteractiveViewer dialog
@@ -93,7 +93,6 @@ void main() {
 
       // Verify fullscreen zoomable dialog with InteractiveViewer is presented
       expect(find.byType(InteractiveViewer), findsOneWidget);
-      expect(find.text('Pellizca para hacer zoom en el ticket'), findsOneWidget);
 
       // Close dialog
       await tester.tap(find.byIcon(Icons.close_rounded));

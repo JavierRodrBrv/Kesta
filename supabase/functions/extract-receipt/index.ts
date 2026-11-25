@@ -102,7 +102,7 @@ REGLAS CRÍTICAS DE EXTRACCIÓN:
 3. CONCÉNTRATE ÚNICAMENTE EN:
    - merchant_name: Nombre comercial claro (ej. Mercadona, Lidl, Carrefour, Día, Alcampo, Aldi, etc.).
    - purchase_date: Fecha de compra en formato YYYY-MM-DD.
-   - items: Lista de productos individuales con su precio en céntimos enteros (ej. 1,50 € = 150). Si una línea tiene cantidad > 1 o peso en kg, extrae unit_price_cents y weight_kg / price_per_kg_cents. Si no se especifica cantidad, quantity = 1.
+   - items: Lista de productos individuales con su precio en céntimos enteros (ej. 1,50 € = 150). Si una línea es por peso (ej. "1,635 kg 1,15 €/kg 1,88"), rellena SIEMPRE weight_kg (1.635), price_per_kg_cents (115) y total_price_cents (188). Si es por unidades (ej. 2 x 1,50 €), rellena quantity, unit_price_cents y total_price_cents. Si no se especifica cantidad, quantity = 1 y unit_price_cents = total_price_cents.
    - total_cents: Importe total final pagado en céntimos enteros (debe cuadrar con la suma de las líneas o el total impreso).
    - tax_breakdown: Desglose de IVA si aparece en la tabla fiscal (4%, 10%, 21%).
 4. Si el ticket está doblado o arrugado, lee todas las líneas que sean visibles y deduce el comercio y total con exactitud.

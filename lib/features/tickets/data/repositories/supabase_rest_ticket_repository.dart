@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/error/error_mapper.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../../domain/repositories/ticket_repository.dart';
@@ -13,8 +14,8 @@ import 'local_memory_ticket_repository.dart';
 /// Hybrid Offline-First + Cloud Supabase Repository (`Kesta`).
 /// - Connected by default to the live `Kesta` Supabase project (`jhvdnlqqpxtlopzuelsb`, eu-west-1).
 /// - Persists JWT session, user profile, receipts, and budgets on disk via `SharedPreferences`.
-/// - Extracts real receipt photos via the Supabase `extract-receipt` Edge Function or directly
-///   via Gemini 2.5 Flash Structured Outputs (`generativelanguage.googleapis.com`).
+/// - Extracts real receipt photos via the Supabase `extract-receipt` Edge Function
+///   using the active Gemini cascade (`gemini-flash-lite-latest` -> `gemini-3.5-flash` -> `gemini-3.5-flash-lite`).
 final class SupabaseRestTicketRepository implements TicketRepository {
   SupabaseRestTicketRepository({
     required LocalMemoryTicketRepository localCache,
@@ -35,15 +36,24 @@ final class SupabaseRestTicketRepository implements TicketRepository {
              defaultValue:
                  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpodmRubHFxcHh0bG9wenVlbHNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM2NTMwOTIsImV4cCI6MjEwOTIyOTA5Mn0.p6WpIywYH1uxaHfoWsXBeMO8W2b5iynHEToj6v4IXuU',
            ),
-       _http = httpClient ?? HttpClient();
+       _http = httpClient ?? HttpClient() {
+    _http.connectionTimeout = const Duration(seconds: 8);
+  }
 
   final LocalMemoryTicketRepository _localCache;
   final String _supabaseUrl;
   final String _supabaseAnonKey;
   final HttpClient _http;
   String? _accessToken;
+  String? _refreshToken;
+  bool _isSyncing = false;
+  bool _sessionExpired = false;
 
   static const String _kJwtPrefsKey = 'kesta_supabase_jwt_v1';
+  static const String _kRefreshTokenPrefsKey = 'kesta_supabase_refresh_v1';
+  static const String _kAuthCallbackUrl = 'kesta://kesta.app/auth-callback';
+  static const Duration _kRequestTimeout = Duration(seconds: 12);
+  static const Duration _kAiRequestTimeout = Duration(seconds: 60);
 
   bool get isCloudConfigured =>
       _supabaseUrl.isNotEmpty &&
@@ -56,20 +66,139 @@ final class SupabaseRestTicketRepository implements TicketRepository {
     'Content-Type': 'application/json',
   };
 
+  Future<void> _persistTokens({
+    String? accessToken,
+    String? refreshToken,
+  }) async {
+    if (accessToken != null && accessToken.isNotEmpty) {
+      _accessToken = accessToken;
+      _sessionExpired = false;
+    }
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      _refreshToken = refreshToken;
+    }
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (_accessToken != null && _accessToken!.isNotEmpty) {
+        await prefs.setString(_kJwtPrefsKey, _accessToken!);
+      }
+      if (_refreshToken != null && _refreshToken!.isNotEmpty) {
+        await prefs.setString(_kRefreshTokenPrefsKey, _refreshToken!);
+      }
+    } catch (e) {
+      debugPrint('[TicketRepo] Error persistiendo tokens de sesión: $e');
+    }
+  }
+
+  Future<void> _clearTokens() async {
+    _accessToken = null;
+    _refreshToken = null;
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_kJwtPrefsKey);
+      await prefs.remove(_kRefreshTokenPrefsKey);
+    } catch (e) {
+      debugPrint('[TicketRepo] Error limpiando tokens de sesión: $e');
+    }
+  }
+
+  Future<bool> _refreshSession() async {
+    final String? rt = _refreshToken;
+    if (!isCloudConfigured || rt == null || rt.isEmpty) return false;
+    try {
+      final Uri uri = Uri.parse(
+        '$_supabaseUrl/auth/v1/token?grant_type=refresh_token',
+      );
+      final Map<String, dynamic>? resp = await _requestJson(
+        'POST',
+        uri,
+        body: <String, dynamic>{'refresh_token': rt},
+        allowAuthRetry: false,
+      );
+      final String? newAccess = resp?['access_token']?.toString();
+      final String? newRefresh = resp?['refresh_token']?.toString();
+      if (newAccess != null && newAccess.isNotEmpty) {
+        await _persistTokens(
+          accessToken: newAccess,
+          refreshToken: newRefresh,
+        );
+        return true;
+      }
+    } catch (e) {
+      debugPrint('[TicketRepo] Error refrescando sesión Supabase: $e');
+    }
+    return false;
+  }
+
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  bool _isUuid(String id) => _uuidRegex.hasMatch(id.trim());
+
+  String? _extractReceiptIdFromRpc(Map<String, dynamic>? rpcResp) {
+    if (rpcResp == null) return null;
+    final dynamic direct = rpcResp['receipt_id'] ?? rpcResp['id'];
+    if (direct is String && direct.isNotEmpty) return direct;
+    final dynamic data = rpcResp['data'];
+    if (data is String && data.isNotEmpty) return data;
+    if (data is Map<String, dynamic>) {
+      final dynamic nested = data['receipt_id'] ?? data['id'];
+      if (nested is String && nested.isNotEmpty) return nested;
+    }
+    if (data is List<dynamic> && data.isNotEmpty) {
+      final dynamic first = data.first;
+      if (first is String && first.isNotEmpty) return first;
+      if (first is Map<String, dynamic>) {
+        final dynamic nested = first['receipt_id'] ?? first['id'];
+        if (nested is String && nested.isNotEmpty) return nested;
+      }
+    }
+    return null;
+  }
+
   Future<Map<String, dynamic>?> _requestJson(
     String method,
     Uri uri, {
     Object? body,
     Map<String, String>? extraHeaders,
+    bool allowAuthRetry = true,
+    Duration timeout = _kRequestTimeout,
   }) async {
-    final HttpClientRequest req = await _http.openUrl(method, uri);
+    final HttpClientRequest req = await _http
+        .openUrl(method, uri)
+        .timeout(timeout);
     _headers.forEach(req.headers.set);
     extraHeaders?.forEach(req.headers.set);
     if (body != null) {
       req.add(utf8.encode(jsonEncode(body)));
     }
-    final HttpClientResponse resp = await req.close();
-    final String raw = await resp.transform(utf8.decoder).join();
+    final HttpClientResponse resp = await req.close().timeout(timeout);
+    final String raw = await resp
+        .transform(utf8.decoder)
+        .join()
+        .timeout(timeout);
+
+    if (resp.statusCode == 401 &&
+        allowAuthRetry &&
+        !uri.path.contains('/auth/v1/token')) {
+      final bool refreshed =
+          (_refreshToken != null && _refreshToken!.isNotEmpty)
+              ? await _refreshSession()
+              : false;
+      if (refreshed) {
+        return _requestJson(
+          method,
+          uri,
+          body: body,
+          extraHeaders: extraHeaders,
+          allowAuthRetry: false,
+          timeout: timeout,
+        );
+      }
+      _sessionExpired = true;
+    }
+
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
       String errMsg = 'HTTP ${resp.statusCode}';
       try {
@@ -96,44 +225,81 @@ final class SupabaseRestTicketRepository implements TicketRepository {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
       _accessToken = prefs.getString(_kJwtPrefsKey);
-      if (_accessToken != null && _accessToken!.isNotEmpty && isCloudConfigured) {
+      _refreshToken = prefs.getString(_kRefreshTokenPrefsKey);
+      if (_accessToken != null &&
+          _accessToken!.isNotEmpty &&
+          isCloudConfigured) {
         await _syncReceiptsFromSupabase();
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[TicketRepo] Error hidratando sesión: $e');
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> syncWithCloud() async {
+    if (!isCloudConfigured || _accessToken == null || isOfflineSimulated) {
+      return const Right<Failure, void>(null);
+    }
+    await _syncReceiptsFromSupabase();
+    if (_sessionExpired) {
+      await _clearTokens();
+      await _localCache.signOut();
+      return const Left<Failure, void>(
+        ValidationFailure(
+          'Tu sesión ha caducado. Inicia sesión de nuevo para seguir sincronizando tus tickets.',
+          code: AppErrorCode.authSessionExpired,
+        ),
+      );
+    }
+    return const Right<Failure, void>(null);
   }
 
   Future<void> _syncReceiptsFromSupabase() async {
-    if (!isCloudConfigured || _accessToken == null) return;
+    if (_isSyncing ||
+        !isCloudConfigured ||
+        _accessToken == null ||
+        isOfflineSimulated) {
+      return;
+    }
+    _isSyncing = true;
     try {
       final Uri uri = Uri.parse(
-        '$_supabaseUrl/rest/v1/receipts?select=*,receipt_items(*)&order=purchase_date.desc',
+        '$_supabaseUrl/rest/v1/receipts?select=*,receipt_items(*),categories(slug,name_es)&order=purchase_date.desc',
       );
       final Map<String, dynamic>? res = await _requestJson('GET', uri);
       final dynamic listData = res?['data'];
       final List<ReceiptEntity> cloudReceipts = <ReceiptEntity>[];
       if (listData is List<dynamic>) {
-        cloudReceipts.addAll(
-          listData
-              .whereType<Map<String, dynamic>>()
-              .map(ReceiptEntity.fromJson),
-        );
+        for (final dynamic item in listData) {
+          if (item is Map<String, dynamic>) {
+            try {
+              cloudReceipts.add(ReceiptEntity.fromJson(item));
+            } catch (e) {
+              debugPrint('[TicketRepo] Error parseando ticket remoto: $e');
+            }
+          }
+        }
       }
 
-      // Check for any unsynced local receipts
+      // Upload only truly unsynced local offline receipts (non-UUID IDs).
+      // Receipts with a cloud UUID that are absent from `cloudIds` were deleted
+      // on another device and should NOT be resurrected.
       final Either<Failure, List<ReceiptEntity>> localRes =
           await _localCache.getReceipts();
       final List<ReceiptEntity> localList =
           localRes.getOrElse((_) => <ReceiptEntity>[]);
       final Set<String> cloudIds =
           cloudReceipts.map((ReceiptEntity r) => r.id).toSet();
+      final List<ReceiptEntity> stillUnsynced = <ReceiptEntity>[];
 
       for (final ReceiptEntity localR in localList) {
-        if (!cloudIds.contains(localR.id)) {
+        if (!cloudIds.contains(localR.id) && !_isUuid(localR.id)) {
           try {
             final Uri rpcUri = Uri.parse(
               '$_supabaseUrl/rest/v1/rpc/save_verified_receipt',
             );
-            await _requestJson(
+            final Map<String, dynamic>? rpcResp = await _requestJson(
               'POST',
               rpcUri,
               body: <String, dynamic>{
@@ -152,20 +318,46 @@ final class SupabaseRestTicketRepository implements TicketRepository {
                     .map((ReceiptLineItem i) => i.toJson())
                     .toList(),
                 'p_image_storage_path': localR.imageStoragePath,
+                'p_category_slug': localR.categorySlug,
+                'p_receipt_id': null,
               },
             );
-            cloudReceipts.add(localR);
+            final String? cloudId = _extractReceiptIdFromRpc(rpcResp);
+            if (cloudId != null &&
+                cloudId.isNotEmpty &&
+                cloudId != localR.id) {
+              await _localCache.replaceReceiptId(localR.id, cloudId);
+              final Either<Failure, ReceiptEntity> refreshed =
+                  await _localCache.getReceiptById(cloudId);
+              cloudReceipts.add(refreshed.getOrElse((_) => localR));
+            } else {
+              cloudReceipts.add(localR);
+            }
           } catch (e) {
-            debugPrint('[TicketRepo] Error subiendo ticket local pendiente a la nube: $e');
+            stillUnsynced.add(localR);
+            debugPrint(
+              '[TicketRepo] Error subiendo ticket local pendiente a la nube: $e',
+            );
           }
         }
       }
 
-      // Safely merge cloud receipts without wiping local unsynced tickets
-      await _localCache.mergeReceiptsFromCloud(cloudReceipts);
-      debugPrint('[TicketRepo] Sincronización nube completada. Total tickets: ${cloudReceipts.length}');
+      // Replace local cache with authoritative cloud list + any failed offline drafts
+      final List<ReceiptEntity> authoritative = <ReceiptEntity>[
+        ...cloudReceipts,
+        ...stillUnsynced,
+      ]..sort(
+          (ReceiptEntity a, ReceiptEntity b) =>
+              b.purchaseDate.compareTo(a.purchaseDate),
+        );
+      await _localCache.replaceAllReceiptsFromCloud(authoritative);
+      debugPrint(
+        '[TicketRepo] Sincronización nube completada. Total tickets: ${authoritative.length}',
+      );
     } catch (e) {
       debugPrint('[TicketRepo] Error en _syncReceiptsFromSupabase: $e');
+    } finally {
+      _isSyncing = false;
     }
   }
 
@@ -180,7 +372,10 @@ final class SupabaseRestTicketRepository implements TicketRepository {
     final String cleanEmail = email.trim();
     if (cleanEmail.isEmpty && provider == 'email') {
       return const Left<Failure, UserProfile>(
-        ValidationFailure('Introduce un correo electrónico válido.'),
+        ValidationFailure(
+          'Introduce un correo electrónico válido.',
+          code: AppErrorCode.authInvalidEmail,
+        ),
       );
     }
 
@@ -201,17 +396,16 @@ final class SupabaseRestTicketRepository implements TicketRepository {
           },
         );
         final String? token = authResp?['access_token']?.toString();
+        final String? refreshToken = authResp?['refresh_token']?.toString();
         final Map<String, dynamic>? userMap =
             (authResp?['user'] as Map<String, dynamic>?) ?? authResp;
         final String uid = (userMap?['id'] ?? 'usr-google').toString();
 
         if (token != null && token.isNotEmpty) {
-          _accessToken = token;
-          try {
-            final SharedPreferences prefs =
-                await SharedPreferences.getInstance();
-            await prefs.setString(_kJwtPrefsKey, token);
-          } catch (_) {}
+          await _persistTokens(
+            accessToken: token,
+            refreshToken: refreshToken,
+          );
         }
 
         final Map<String, dynamic>? metadata =
@@ -231,7 +425,7 @@ final class SupabaseRestTicketRepository implements TicketRepository {
           displayName: displayName.isNotEmpty
               ? displayName[0].toUpperCase() + displayName.substring(1)
               : 'Usuario Google',
-          preferredLocale: 'es',
+          preferredLocale: _localCache.currentLocale,
           defaultCurrency: 'EUR',
           planTier: 'free',
         );
@@ -239,7 +433,7 @@ final class SupabaseRestTicketRepository implements TicketRepository {
         await _syncReceiptsFromSupabase();
         return Right<Failure, UserProfile>(profile);
       } on HttpException catch (e) {
-        return Left<Failure, UserProfile>(ValidationFailure(e.message));
+        return Left<Failure, UserProfile>(mapExceptionToFailure(e, isAuth: true));
       } catch (_) {
         // Fallback to local session if offline
       }
@@ -248,12 +442,17 @@ final class SupabaseRestTicketRepository implements TicketRepository {
     if (isCloudConfigured && provider == 'email') {
       if (password == null || password.trim().length < 6) {
         return const Left<Failure, UserProfile>(
-          ValidationFailure('La contraseña debe tener al menos 6 caracteres.'),
+          ValidationFailure(
+            'La contraseña debe tener al menos 6 caracteres.',
+            code: AppErrorCode.authPasswordTooShort,
+          ),
         );
       }
       try {
         final Uri authUri = isSignUp
-            ? Uri.parse('$_supabaseUrl/auth/v1/signup')
+            ? Uri.parse(
+                '$_supabaseUrl/auth/v1/signup?redirect_to=${Uri.encodeComponent(_kAuthCallbackUrl)}',
+              )
             : Uri.parse('$_supabaseUrl/auth/v1/token?grant_type=password');
         final Map<String, dynamic> reqBody = <String, dynamic>{
           'email': cleanEmail,
@@ -270,29 +469,45 @@ final class SupabaseRestTicketRepository implements TicketRepository {
           body: reqBody,
         );
         final String? token = authResp?['access_token']?.toString();
+        final String? refreshToken = authResp?['refresh_token']?.toString();
+        if (isSignUp && (token == null || token.isEmpty)) {
+          return const Left<Failure, UserProfile>(
+            ValidationFailure(
+              'Cuenta creada. Revisa tu correo electrónico para confirmarla antes de iniciar sesión.',
+              code: AppErrorCode.authConfirmEmail,
+            ),
+          );
+        }
+
         final Map<String, dynamic>? userMap =
             (authResp?['user'] as Map<String, dynamic>?) ?? authResp;
         final String uid = (userMap?['id'] ?? 'usr-cloud').toString();
 
         if (token != null && token.isNotEmpty) {
-          _accessToken = token;
-          try {
-            final SharedPreferences prefs =
-                await SharedPreferences.getInstance();
-            await prefs.setString(_kJwtPrefsKey, token);
-          } catch (_) {}
+          await _persistTokens(
+            accessToken: token,
+            refreshToken: refreshToken,
+          );
         }
 
+        final Map<String, dynamic>? metadata =
+            userMap?['user_metadata'] as Map<String, dynamic>?;
+        final String metaName =
+            (metadata?['full_name'] ?? metadata?['name'] ?? '')
+                .toString()
+                .trim();
         final String namePart = (fullName != null && fullName.trim().isNotEmpty)
             ? fullName.trim()
-            : cleanEmail.split('@').first.replaceAll('.', ' ');
+            : (metaName.isNotEmpty
+                ? metaName
+                : cleanEmail.split('@').first.replaceAll('.', ' '));
         final UserProfile profile = UserProfile(
           id: uid,
           email: cleanEmail,
           displayName: namePart.isNotEmpty
               ? namePart[0].toUpperCase() + namePart.substring(1)
               : 'Usuario Kesta',
-          preferredLocale: 'es',
+          preferredLocale: _localCache.currentLocale,
           defaultCurrency: 'EUR',
           planTier: 'free',
         );
@@ -300,29 +515,9 @@ final class SupabaseRestTicketRepository implements TicketRepository {
         await _syncReceiptsFromSupabase();
         return Right<Failure, UserProfile>(profile);
       } on HttpException catch (e) {
-        final String msg = e.message.toLowerCase();
-        if (msg.contains('invalid login') ||
-            msg.contains('invalid_credentials') ||
-            msg.contains('email not confirmed')) {
-          return const Left<Failure, UserProfile>(
-            ValidationFailure(
-              'Credenciales incorrectas o usuario no registrado. Regístrate si aún no tienes cuenta.',
-            ),
-          );
-        }
-        if (msg.contains('already registered') ||
-            msg.contains('already been registered')) {
-          return const Left<Failure, UserProfile>(
-            ValidationFailure(
-              'Este correo ya está registrado en Kesta. Inicia sesión en su lugar.',
-            ),
-          );
-        }
-        return Left<Failure, UserProfile>(ValidationFailure(e.message));
+        return Left<Failure, UserProfile>(mapExceptionToFailure(e, isAuth: true));
       } catch (e) {
-        return Left<Failure, UserProfile>(
-          NetworkFailure('Error de conexión al autenticar: $e'),
-        );
+        return Left<Failure, UserProfile>(mapExceptionToFailure(e, isAuth: true));
       }
     }
 
@@ -336,12 +531,291 @@ final class SupabaseRestTicketRepository implements TicketRepository {
   }
 
   @override
-  Future<Either<Failure, void>> signOut() async {
-    _accessToken = null;
+  Future<Either<Failure, UserProfile>> completeAuthCallback({
+    required String accessToken,
+    String? refreshToken,
+  }) async {
+    final String cleanToken = accessToken.trim();
+    if (cleanToken.isEmpty) {
+      return const Left<Failure, UserProfile>(
+        ValidationFailure(
+          'El enlace de confirmación no es válido o ha caducado.',
+          code: AppErrorCode.authGenericFailed,
+        ),
+      );
+    }
+
+    if (!isCloudConfigured) {
+      return _localCache.completeAuthCallback(
+        accessToken: cleanToken,
+        refreshToken: refreshToken,
+      );
+    }
+
     try {
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_kJwtPrefsKey);
-    } catch (_) {}
+      await _persistTokens(
+        accessToken: cleanToken,
+        refreshToken: refreshToken,
+      );
+      final Uri userUri = Uri.parse('$_supabaseUrl/auth/v1/user');
+      final Map<String, dynamic>? userMap = await _requestJson(
+        'GET',
+        userUri,
+        allowAuthRetry: false,
+      );
+      final String uid = (userMap?['id'] ?? 'usr-cloud').toString();
+      final String email = (userMap?['email'] ?? '').toString();
+      final Map<String, dynamic>? metadata =
+          userMap?['user_metadata'] as Map<String, dynamic>?;
+      final String rawName = (metadata?['full_name'] ??
+              metadata?['name'] ??
+              (email.contains('@') ? email.split('@').first : 'Usuario Kesta'))
+          .toString()
+          .trim();
+
+      final UserProfile profile = UserProfile(
+        id: uid,
+        email: email,
+        displayName: rawName.isNotEmpty
+            ? rawName[0].toUpperCase() + rawName.substring(1)
+            : 'Usuario Kesta',
+        preferredLocale: _localCache.currentLocale,
+        defaultCurrency: 'EUR',
+        planTier: 'free',
+      );
+      await _localCache.saveUserSession(profile);
+      await _syncReceiptsFromSupabase();
+      return Right<Failure, UserProfile>(profile);
+    } catch (e) {
+      await _clearTokens();
+      return Left<Failure, UserProfile>(mapExceptionToFailure(e, isAuth: true));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> resendConfirmationEmail(String email) async {
+    final String cleanEmail = email.trim();
+    if (cleanEmail.isEmpty) {
+      return const Left<Failure, void>(
+        ValidationFailure(
+          'Introduce un correo electrónico válido.',
+          code: AppErrorCode.authInvalidEmail,
+        ),
+      );
+    }
+    if (!isCloudConfigured) {
+      return _localCache.resendConfirmationEmail(cleanEmail);
+    }
+    try {
+      final Uri uri = Uri.parse(
+        '$_supabaseUrl/auth/v1/resend?redirect_to=${Uri.encodeComponent(_kAuthCallbackUrl)}',
+      );
+      await _requestJson(
+        'POST',
+        uri,
+        body: <String, String>{
+          'type': 'signup',
+          'email': cleanEmail,
+        },
+        allowAuthRetry: false,
+      );
+      return const Right<Failure, void>(null);
+    } catch (e) {
+      return Left<Failure, void>(mapExceptionToFailure(e, isAuth: true));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> requestPasswordReset(String email) async {
+    final String cleanEmail = email.trim();
+    if (cleanEmail.isEmpty || !cleanEmail.contains('@')) {
+      return const Left<Failure, void>(
+        ValidationFailure(
+          'Introduce un correo electrónico válido.',
+          code: AppErrorCode.authInvalidEmail,
+        ),
+      );
+    }
+    if (!isCloudConfigured) {
+      return _localCache.requestPasswordReset(cleanEmail);
+    }
+    try {
+      final Uri uri = Uri.parse(
+        '$_supabaseUrl/auth/v1/recover?redirect_to=${Uri.encodeComponent(_kAuthCallbackUrl)}',
+      );
+      await _requestJson(
+        'POST',
+        uri,
+        body: <String, String>{'email': cleanEmail},
+        allowAuthRetry: false,
+      );
+      return const Right<Failure, void>(null);
+    } catch (e) {
+      return Left<Failure, void>(mapExceptionToFailure(e, isAuth: true));
+    }
+  }
+
+  @override
+  Future<Either<Failure, UserProfile>> verifyEmailOtp({
+    required String email,
+    required String token,
+    required String type,
+  }) async {
+    final String cleanEmail = email.trim();
+    final String cleanToken = token.trim();
+    if (cleanEmail.isEmpty || !cleanEmail.contains('@')) {
+      return const Left<Failure, UserProfile>(
+        ValidationFailure(
+          'Introduce un correo electrónico válido.',
+          code: AppErrorCode.authInvalidEmail,
+        ),
+      );
+    }
+    if (cleanToken.length < 6) {
+      return const Left<Failure, UserProfile>(
+        ValidationFailure(
+          'El código de 6 dígitos no es válido o ha caducado.',
+          code: AppErrorCode.authInvalidOtp,
+        ),
+      );
+    }
+    if (!isCloudConfigured) {
+      return _localCache.verifyEmailOtp(
+        email: cleanEmail,
+        token: cleanToken,
+        type: type,
+      );
+    }
+    try {
+      final Uri uri = Uri.parse('$_supabaseUrl/auth/v1/verify');
+      final Map<String, dynamic>? resp = await _requestJson(
+        'POST',
+        uri,
+        body: <String, String>{
+          'email': cleanEmail,
+          'token': cleanToken,
+          'type': type,
+        },
+        allowAuthRetry: false,
+      );
+      final String? accessToken = resp?['access_token']?.toString();
+      final String? refreshToken = resp?['refresh_token']?.toString();
+      if (accessToken == null || accessToken.isEmpty) {
+        return const Left<Failure, UserProfile>(
+          ValidationFailure(
+            'El código de 6 dígitos no es válido o ha caducado.',
+            code: AppErrorCode.authInvalidOtp,
+          ),
+        );
+      }
+      await _persistTokens(
+        accessToken: accessToken,
+        refreshToken: refreshToken,
+      );
+
+      final Map<String, dynamic>? userMap =
+          (resp?['user'] as Map<String, dynamic>?) ?? resp;
+      final String uid = (userMap?['id'] ?? 'usr-cloud').toString();
+      final String resolvedEmail = (userMap?['email'] ?? cleanEmail).toString();
+      final Map<String, dynamic>? metadata =
+          userMap?['user_metadata'] as Map<String, dynamic>?;
+      final String rawName = (metadata?['full_name'] ??
+              metadata?['name'] ??
+              (resolvedEmail.contains('@')
+                  ? resolvedEmail.split('@').first.replaceAll('.', ' ')
+                  : 'Usuario Kesta'))
+          .toString()
+          .trim();
+
+      final UserProfile profile = UserProfile(
+        id: uid,
+        email: resolvedEmail,
+        displayName: rawName.isNotEmpty
+            ? rawName[0].toUpperCase() + rawName.substring(1)
+            : 'Usuario Kesta',
+        preferredLocale: _localCache.currentLocale,
+        defaultCurrency: 'EUR',
+        planTier: 'free',
+      );
+      if (type == 'signup') {
+        await _localCache.saveUserSession(profile);
+        await _syncReceiptsFromSupabase();
+      }
+      return Right<Failure, UserProfile>(profile);
+    } catch (e) {
+      return Left<Failure, UserProfile>(mapExceptionToFailure(e, isAuth: true));
+    }
+  }
+
+  @override
+  Future<Either<Failure, UserProfile>> updatePassword({
+    required String newPassword,
+    String? recoveryAccessToken,
+    String? recoveryRefreshToken,
+  }) async {
+    final String cleanPass = newPassword.trim();
+    if (cleanPass.length < 6) {
+      return const Left<Failure, UserProfile>(
+        ValidationFailure(
+          'La contraseña debe tener al menos 6 caracteres.',
+          code: AppErrorCode.authPasswordTooShort,
+        ),
+      );
+    }
+    if (!isCloudConfigured) {
+      return _localCache.updatePassword(
+        newPassword: cleanPass,
+        recoveryAccessToken: recoveryAccessToken,
+        recoveryRefreshToken: recoveryRefreshToken,
+      );
+    }
+    try {
+      if (recoveryAccessToken != null && recoveryAccessToken.trim().isNotEmpty) {
+        await _persistTokens(
+          accessToken: recoveryAccessToken.trim(),
+          refreshToken: recoveryRefreshToken,
+        );
+      }
+      final Uri uri = Uri.parse('$_supabaseUrl/auth/v1/user');
+      final Map<String, dynamic>? userMap = await _requestJson(
+        'PUT',
+        uri,
+        body: <String, String>{'password': cleanPass},
+        allowAuthRetry: false,
+      );
+      final String uid = (userMap?['id'] ?? 'usr-cloud').toString();
+      final String resolvedEmail = (userMap?['email'] ?? '').toString();
+      final Map<String, dynamic>? metadata =
+          userMap?['user_metadata'] as Map<String, dynamic>?;
+      final String rawName = (metadata?['full_name'] ??
+              metadata?['name'] ??
+              (resolvedEmail.contains('@')
+                  ? resolvedEmail.split('@').first.replaceAll('.', ' ')
+                  : 'Usuario Kesta'))
+          .toString()
+          .trim();
+
+      final UserProfile profile = UserProfile(
+        id: uid,
+        email: resolvedEmail,
+        displayName: rawName.isNotEmpty
+            ? rawName[0].toUpperCase() + rawName.substring(1)
+            : 'Usuario Kesta',
+        preferredLocale: _localCache.currentLocale,
+        defaultCurrency: 'EUR',
+        planTier: 'free',
+      );
+      await _localCache.saveUserSession(profile);
+      await _syncReceiptsFromSupabase();
+      return Right<Failure, UserProfile>(profile);
+    } catch (e) {
+      return Left<Failure, UserProfile>(mapExceptionToFailure(e, isAuth: true));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> signOut() async {
+    await _clearTokens();
     return _localCache.signOut();
   }
 
@@ -382,13 +856,22 @@ final class SupabaseRestTicketRepository implements TicketRepository {
           uri,
           body: <String, String>{'confirm': 'DELETE'},
         );
-      } catch (_) {}
+      } on HttpException catch (e) {
+        debugPrint('[TicketRepo] Error eliminando cuenta en servidor: $e');
+        return const Left<Failure, void>(
+          ServerFailure(
+            'No se pudo eliminar la cuenta en el servidor.',
+            AppErrorCode.accountDeleteFailed,
+          ),
+        );
+      } catch (e) {
+        debugPrint(
+          '[TicketRepo] Error de conexión al eliminar cuenta en servidor: $e',
+        );
+        return Left<Failure, void>(mapExceptionToFailure(e));
+      }
     }
-    _accessToken = null;
-    try {
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_kJwtPrefsKey);
-    } catch (_) {}
+    await _clearTokens();
     return _localCache.deleteAccountAndData();
   }
 
@@ -451,7 +934,12 @@ final class SupabaseRestTicketRepository implements TicketRepository {
     String? localImagePath,
   }) async {
     if (isOfflineSimulated) {
-      return const Left<Failure, ReceiptEntity>(NetworkFailure());
+      return const Left<Failure, ReceiptEntity>(
+        NetworkFailure(
+          'Necesitas conexión a internet para procesar el ticket con IA.',
+          AppErrorCode.scanOffline,
+        ),
+      );
     }
 
     // Backend-First con Deduplicación SHA-256 + Cascada de Respaldo en Edge Function
@@ -476,11 +964,12 @@ final class SupabaseRestTicketRepository implements TicketRepository {
           final Map<String, dynamic>? resp = await _requestJson(
             'POST',
             fnUri,
+            timeout: _kAiRequestTimeout,
             body: <String, dynamic>{
               'image_base64': base64Image,
               'image_hash': imageHash,
               'mime_type': effectiveMime,
-              'locale': 'es',
+              'locale': _localCache.currentLocale,
               if (geminiApiKeyOverride != null &&
                   geminiApiKeyOverride.isNotEmpty)
                 'gemini_api_key': geminiApiKeyOverride,
@@ -502,16 +991,22 @@ final class SupabaseRestTicketRepository implements TicketRepository {
           } else if (resp != null && resp['error'] != null) {
             final String msg = resp['message']?.toString() ??
                 'No se ha podido leer el ticket con la nitidez requerida.';
-            return Left<Failure, ReceiptEntity>(ServerFailure(msg));
+            return Left<Failure, ReceiptEntity>(
+              ServerFailure(msg, AppErrorCode.scanImageUnreadable),
+            );
           }
         } catch (e) {
           debugPrint('[TicketRepo] Error conectando con Supabase Edge Function: $e');
-          String cleanMsg =
-              'No se ha podido leer el ticket con la nitidez requerida o los modelos están saturados. Acércate a los productos y reintenta.';
-          if (e is HttpException) {
-            cleanMsg = e.message;
+          final Failure mapped = mapExceptionToFailure(e);
+          if (mapped is NetworkFailure) {
+            return Left<Failure, ReceiptEntity>(mapped);
           }
-          return Left<Failure, ReceiptEntity>(ServerFailure(cleanMsg));
+          return const Left<Failure, ReceiptEntity>(
+            ServerFailure(
+              'No se ha podido leer el ticket con la nitidez requerida o los modelos están saturados. Acércate a los productos y reintenta.',
+              AppErrorCode.scanImageUnreadable,
+            ),
+          );
         }
       }
 
@@ -535,23 +1030,43 @@ final class SupabaseRestTicketRepository implements TicketRepository {
     required String fileName,
     String mimeType = 'image/jpeg',
   }) async {
-    if (!isCloudConfigured) return null;
+    if (!isCloudConfigured || _accessToken == null || _accessToken!.isEmpty) {
+      return null;
+    }
     try {
-      final String objectPath = fileName;
+      final Either<Failure, UserProfile> userRes =
+          await _localCache.getCurrentUser();
+      final String userId = userRes.fold(
+        (_) => '',
+        (UserProfile u) => u.id.trim(),
+      );
+      if (userId.isEmpty) {
+        return null;
+      }
+      final String objectPath = '$userId/$fileName';
       final Uri uri = Uri.parse(
         '$_supabaseUrl/storage/v1/object/receipt-images/$objectPath',
       );
-      final HttpClientRequest req = await _http.openUrl('POST', uri);
+      final HttpClientRequest req = await _http
+          .openUrl('POST', uri)
+          .timeout(_kRequestTimeout);
       _headers.forEach(req.headers.set);
       req.headers.set('Content-Type', mimeType);
       req.headers.set('x-upsert', 'true');
       req.add(bytes);
-      final HttpClientResponse resp = await req.close();
-      await resp.drain<void>();
+      final HttpClientResponse resp = await req.close().timeout(
+        _kRequestTimeout,
+      );
+      await resp.drain<void>().timeout(_kRequestTimeout);
       if (resp.statusCode >= 200 && resp.statusCode < 300) {
         return objectPath;
       }
-    } catch (_) {}
+      debugPrint(
+        '[TicketRepo] Error subiendo imagen a Storage: HTTP ${resp.statusCode}',
+      );
+    } catch (e) {
+      debugPrint('[TicketRepo] Excepción subiendo imagen a Storage: $e');
+    }
     return null;
   }
 
@@ -560,7 +1075,9 @@ final class SupabaseRestTicketRepository implements TicketRepository {
     ReceiptEntity draft,
   ) async {
     String? storagePath = draft.imageStoragePath;
-    if (storagePath == null && draft.imageLocalPath != null && isCloudConfigured) {
+    if (storagePath == null &&
+        draft.imageLocalPath != null &&
+        isCloudConfigured) {
       try {
         final File localFile = File(draft.imageLocalPath!);
         if (await localFile.exists()) {
@@ -571,7 +1088,9 @@ final class SupabaseRestTicketRepository implements TicketRepository {
             fileName: fileName,
           );
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[TicketRepo] Error leyendo imagen local del ticket: $e');
+      }
     }
 
     final ReceiptEntity updatedDraft = draft.copyWith(
@@ -580,38 +1099,54 @@ final class SupabaseRestTicketRepository implements TicketRepository {
 
     final Either<Failure, ReceiptEntity> localRes = await _localCache
         .saveVerifiedReceipt(updatedDraft);
+    if (localRes.isLeft()) {
+      return localRes;
+    }
+
+    ReceiptEntity saved = localRes.getOrElse((_) => updatedDraft);
 
     if (isCloudConfigured && _accessToken != null && !isOfflineSimulated) {
       try {
         final Uri rpcUri = Uri.parse(
           '$_supabaseUrl/rest/v1/rpc/save_verified_receipt',
         );
-        await _requestJson(
+        final Map<String, dynamic>? rpcResp = await _requestJson(
           'POST',
           rpcUri,
           body: <String, dynamic>{
-            'p_merchant_name': updatedDraft.merchantName,
-            'p_purchase_date': updatedDraft.isoDate,
+            'p_merchant_name': saved.merchantName,
+            'p_purchase_date': saved.isoDate,
             'p_category_id': null,
-            'p_currency': updatedDraft.currency,
-            'p_total_cents': updatedDraft.totalCents,
-            'p_tax_breakdown': updatedDraft.taxBreakdown
+            'p_currency': saved.currency,
+            'p_total_cents': saved.totalCents,
+            'p_tax_breakdown': saved.taxBreakdown
                 .map((TaxBreakdownLine t) => t.toJson())
                 .toList(),
             'p_receipt_fingerprint':
-                '${updatedDraft.merchantName.toLowerCase()}_${updatedDraft.isoDate}_${updatedDraft.totalCents}_${updatedDraft.id}',
-            'p_is_deductible': updatedDraft.isDeductible,
-            'p_items': updatedDraft.items
+                '${saved.merchantName.toLowerCase()}_${saved.isoDate}_${saved.totalCents}_${saved.id}',
+            'p_is_deductible': saved.isDeductible,
+            'p_items': saved.items
                 .map((ReceiptLineItem i) => i.toJson())
                 .toList(),
             'p_image_storage_path': storagePath,
+            'p_category_slug': saved.categorySlug,
+            'p_receipt_id': _isUuid(saved.id) ? saved.id : null,
           },
         );
-      } catch (_) {
-        // Saved locally even if cloud RPC fails
+        final String? cloudId = _extractReceiptIdFromRpc(rpcResp);
+        if (cloudId != null && cloudId.isNotEmpty && cloudId != saved.id) {
+          await _localCache.replaceReceiptId(saved.id, cloudId);
+          final Either<Failure, ReceiptEntity> refreshed =
+              await _localCache.getReceiptById(cloudId);
+          saved = refreshed.getOrElse((_) => saved);
+        }
+      } catch (e) {
+        debugPrint(
+          '[TicketRepo] Error guardando ticket en Supabase (conservado en caché local): $e',
+        );
       }
     }
-    return localRes;
+    return Right<Failure, ReceiptEntity>(saved);
   }
 
   @override

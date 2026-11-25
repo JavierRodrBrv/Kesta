@@ -12,6 +12,27 @@ abstract interface class TicketRepository {
     String? fullName,
   });
 
+  Future<Either<Failure, UserProfile>> completeAuthCallback({
+    required String accessToken,
+    String? refreshToken,
+  });
+
+  Future<Either<Failure, void>> resendConfirmationEmail(String email);
+
+  Future<Either<Failure, void>> requestPasswordReset(String email);
+
+  Future<Either<Failure, UserProfile>> verifyEmailOtp({
+    required String email,
+    required String token,
+    required String type,
+  });
+
+  Future<Either<Failure, UserProfile>> updatePassword({
+    required String newPassword,
+    String? recoveryAccessToken,
+    String? recoveryRefreshToken,
+  });
+
   Future<Either<Failure, void>> signOut();
 
   Future<Either<Failure, UserProfile>> getCurrentUser();
@@ -25,6 +46,8 @@ abstract interface class TicketRepository {
   bool get isOfflineSimulated;
 
   Future<void> setOfflineMode(bool isOffline);
+
+  Future<Either<Failure, void>> syncWithCloud();
 
   Future<Either<Failure, void>> deleteAccountAndData();
 

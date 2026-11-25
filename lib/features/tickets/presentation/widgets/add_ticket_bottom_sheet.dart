@@ -7,9 +7,12 @@ import 'package:go_router/go_router.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import '../../../../core/localization/error_localizer.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../bloc/tickets_cubit.dart';
 import 'ai_scanning_modal.dart';
 
@@ -108,6 +111,7 @@ Future<void> _handleCameraScan(BuildContext context) async {
         } catch (_) {}
 
         if (!context.mounted) return;
+        final AppLocalizations l10n = context.l10n;
 
         // Modal de lectura con IA sincronizado al 100% con el ciclo de vida de la llamada
         final bool? ok = await showAiScanningModal(
@@ -117,8 +121,8 @@ Future<void> _handleCameraScan(BuildContext context) async {
             mimeType: 'image/jpeg',
             localImagePath: localPath,
           ),
-          title: 'Leyendo ticket con IA',
-          subtitle: 'Analizando imagen y detectando texto...',
+          title: l10n.aiScanningTitle,
+          subtitle: l10n.aiScanningSubtitle,
         );
 
         if (!context.mounted) return;
@@ -142,9 +146,8 @@ Future<void> _handleCameraScan(BuildContext context) async {
           errStr.contains('result_canceled')) {
         return;
       }
-      // En dispositivos sin Google Play Services / ML Kit, fallback controlado
+      // En dispositivos sin Google Play Services / ML Kit, continuar al fallback de cámara estándar
       debugPrint('[DocumentScanner] No disponible o error: $e');
-      return;
     }
   }
 
@@ -161,6 +164,7 @@ Future<void> _handleCameraScan(BuildContext context) async {
 
     final Uint8List bytes = await picked.readAsBytes();
     if (!context.mounted) return;
+    final AppLocalizations l10n = context.l10n;
     final bool? ok = await showAiScanningModal(
       context: context,
       scanTask: () => cubit.scanReceiptWithAi(
@@ -168,7 +172,8 @@ Future<void> _handleCameraScan(BuildContext context) async {
         mimeType: 'image/jpeg',
         localImagePath: picked.path,
       ),
-      title: 'Leyendo ticket con IA',
+      title: l10n.aiScanningTitle,
+      subtitle: l10n.aiScanningSubtitle,
     );
 
     if (!context.mounted) return;
@@ -200,6 +205,7 @@ Future<void> _handleFilePicker(BuildContext context) async {
         ? 'application/pdf'
         : (extension == 'png' ? 'image/png' : 'image/jpeg');
 
+    final AppLocalizations l10n = context.l10n;
     final bool? ok = await showAiScanningModal(
       context: context,
       scanTask: () => cubit.scanReceiptWithAi(
@@ -208,11 +214,11 @@ Future<void> _handleFilePicker(BuildContext context) async {
         localImagePath: file.path ?? file.xFile.path,
       ),
       title: extension == 'pdf'
-          ? 'Extrayendo ticket de PDF'
-          : 'Leyendo ticket con IA',
+          ? l10n.aiScanningPdfTitle
+          : l10n.aiScanningTitle,
       subtitle: extension == 'pdf'
-          ? 'Procesando documento PDF y extrayendo líneas...'
-          : 'Analizando imagen y detectando texto...',
+          ? l10n.aiScanningPdfSubtitle
+          : l10n.aiScanningSubtitle,
     );
 
     if (!context.mounted) return;
@@ -241,6 +247,7 @@ Future<void> _handleGalleryPicker(BuildContext context) async {
         ? 'image/png'
         : 'image/jpeg';
 
+    final AppLocalizations l10n = context.l10n;
     final bool? ok = await showAiScanningModal(
       context: context,
       scanTask: () => cubit.scanReceiptWithAi(
@@ -248,8 +255,8 @@ Future<void> _handleGalleryPicker(BuildContext context) async {
         mimeType: mime,
         localImagePath: picked.path,
       ),
-      title: 'Leyendo ticket con IA',
-      subtitle: 'Analizando imagen y detectando texto...',
+      title: l10n.aiScanningTitle,
+      subtitle: l10n.aiScanningSubtitle,
     );
 
     if (!context.mounted) return;
@@ -276,7 +283,12 @@ Future<void> _handleScanOutcomeInModal(
 
   final ScanFailureAction? action = await showScanFailureBottomSheet(
     context: context,
-    errorMessage: cubit.state.errorMessage,
+    errorMessage: localizedFailureMessage(
+      cubit.state.failure,
+      context.l10n,
+      fallback: cubit.state.errorMessage,
+    ),
+    isOffline: cubit.state.isOfflineSimulated,
   );
   if (!context.mounted) return;
 
@@ -307,12 +319,11 @@ class _AddTicketModalContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
     return BlocBuilder<TicketsCubit, TicketsState>(
       builder: (BuildContext context, TicketsState state) {
         final int usedScans = state.receipts.length;
-        final String scansCountText = usedScans == 1
-            ? '1 escaneo realizado este mes'
-            : '$usedScans escaneos realizados este mes';
+        final String scansCountText = l10n.homeReceiptCount(usedScans);
 
         return SafeArea(
           child: Padding(
@@ -341,17 +352,23 @@ class _AddTicketModalContent extends StatelessWidget {
 
                 // Title
                 Text(
-                  'Añadir ticket',
+                  l10n.addModalTitle,
                   textAlign: TextAlign.center,
                   style: AppTextStyles.lg,
+                ),
+                const SizedBox(height: AppTokens.space4),
+                Text(
+                  l10n.addModalSubtitle,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.xs.copyWith(color: AppColors.textMuted),
                 ),
                 const SizedBox(height: AppTokens.space20),
 
                 // 1. Hacer foto (Lanza directamente DocumentScanner nativo de Google)
                 _AddTicketOptionTile(
                   icon: Icons.camera_alt_rounded,
-                  title: 'Hacer foto',
-                  subtitle: 'Escanea el ticket con la cámara',
+                  title: l10n.addModalScanCamera,
+                  subtitle: l10n.addModalScanCameraDesc,
                   highlightTag: scansCountText,
                   highlightColor: AppColors.accentText,
                   onTap: () => Navigator.of(context).pop(AddTicketAction.camera),
@@ -361,8 +378,8 @@ class _AddTicketModalContent extends StatelessWidget {
                 // 2. Importar archivo
                 _AddTicketOptionTile(
                   icon: Icons.description_rounded,
-                  title: 'Importar archivo',
-                  subtitle: 'Selecciona un PDF desde Archivos',
+                  title: l10n.addModalImportFile,
+                  subtitle: l10n.addModalImportFileDesc,
                   onTap: () => Navigator.of(context).pop(AddTicketAction.importFile),
                 ),
                 const SizedBox(height: AppTokens.space12),
@@ -370,8 +387,8 @@ class _AddTicketModalContent extends StatelessWidget {
                 // 3. Desde galería
                 _AddTicketOptionTile(
                   icon: Icons.photo_library_rounded,
-                  title: 'Desde galería',
-                  subtitle: 'Elige una foto ya guardada',
+                  title: l10n.addModalPickGallery,
+                  subtitle: l10n.addModalPickGalleryDesc,
                   onTap: () => Navigator.of(context).pop(AddTicketAction.gallery),
                 ),
                 const SizedBox(height: AppTokens.space12),
@@ -379,8 +396,8 @@ class _AddTicketModalContent extends StatelessWidget {
                 // 4. Manual
                 _AddTicketOptionTile(
                   icon: Icons.edit_note_rounded,
-                  title: 'Manual',
-                  subtitle: 'Introduce el ticket a mano',
+                  title: l10n.addModalManualEntry,
+                  subtitle: l10n.addModalManualEntryDesc,
                   onTap: () => Navigator.of(context).pop(AddTicketAction.manual),
                 ),
               ],

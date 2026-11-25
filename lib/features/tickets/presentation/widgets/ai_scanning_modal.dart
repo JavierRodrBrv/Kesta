@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/kesta_primitives.dart';
+import '../../../../l10n/app_localizations.dart';
 
 /// Modal dialog sincronizado con el ciclo de vida de la extracción IA.
 /// - Permanece visible durante toda la llamada al backend / Gemini (sin cerrarse a los 3s).
@@ -11,9 +14,10 @@ import '../../../../core/theme/app_tokens.dart';
 Future<bool?> showAiScanningModal({
   required BuildContext context,
   required Future<bool> Function() scanTask,
-  String title = 'Leyendo ticket con IA...',
+  String? title,
   String? subtitle,
 }) async {
+  final String resolvedTitle = title ?? context.l10n.aiScanningTitle;
   return showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -23,7 +27,7 @@ Future<bool?> showAiScanningModal({
         canPop: false,
         child: _AiScanningDialog(
           scanTask: scanTask,
-          title: title,
+          title: resolvedTitle,
           initialSubtitle: subtitle,
         ),
       );
@@ -54,12 +58,7 @@ class _AiScanningDialogState extends State<_AiScanningDialog>
   int _currentStep = 0;
   bool _isDisposed = false;
 
-  final List<String> _steps = const <String>[
-    'Optimizando imagen y encuadre del ticket...',
-    'Leyendo con Gemini Flash (detección de productos y precios)...',
-    'Afinando precisión con modelo multimodal de respaldo...',
-    'Validando totales, fecha y desglose de IVA...',
-  ];
+  static const int _stepCount = 4;
 
   @override
   void initState() {
@@ -76,7 +75,7 @@ class _AiScanningDialogState extends State<_AiScanningDialog>
 
     // Cambia de fase cada 2.5s mientras la llamada esté activa
     _stepTimer = Timer.periodic(const Duration(milliseconds: 2500), (Timer t) {
-      if (mounted && !_isDisposed && _currentStep < _steps.length - 1) {
+      if (mounted && !_isDisposed && _currentStep < _stepCount - 1) {
         setState(() => _currentStep++);
       }
     });
@@ -117,9 +116,24 @@ class _AiScanningDialogState extends State<_AiScanningDialog>
 
   @override
   Widget build(BuildContext context) {
-    final String currentStepText = _currentStep == 0 && widget.initialSubtitle != null
-        ? widget.initialSubtitle!
-        : _steps[_currentStep];
+    final AppLocalizations l10n = context.l10n;
+    final List<String> steps = l10n.localeName == 'en'
+        ? <String>[
+            l10n.aiScanningSubtitle,
+            'Reading with Gemini Flash (detecting items and prices)...',
+            'Refining accuracy with multimodal backup model...',
+            'Validating totals, date and VAT breakdown...',
+          ]
+        : <String>[
+            l10n.aiScanningSubtitle,
+            'Leyendo con Gemini Flash (detección de productos y precios)...',
+            'Afinando precisión con modelo multimodal de respaldo...',
+            'Validando totales, fecha y desglose de IVA...',
+          ];
+    final String currentStepText =
+        _currentStep == 0 && widget.initialSubtitle != null
+            ? widget.initialSubtitle!
+            : steps[_currentStep];
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -231,7 +245,7 @@ class _AiScanningDialogState extends State<_AiScanningDialog>
                 foregroundColor: AppColors.textMuted,
               ),
               child: Text(
-                'Cancelar',
+                l10n.actionCancel,
                 style: AppTextStyles.xs.copyWith(
                   color: AppColors.textMuted,
                   fontWeight: FontWeight.w500,
@@ -250,6 +264,7 @@ enum ScanFailureAction { retryCamera, retryGallery, manualEntry, cancel }
 Future<ScanFailureAction?> showScanFailureBottomSheet({
   required BuildContext context,
   String? errorMessage,
+  bool isOffline = false,
 }) {
   return showModalBottomSheet<ScanFailureAction>(
     context: context,
@@ -259,18 +274,37 @@ Future<ScanFailureAction?> showScanFailureBottomSheet({
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (BuildContext sheetContext) {
-      return _ScanFailureSheet(errorMessage: errorMessage);
+      return _ScanFailureSheet(
+        errorMessage: errorMessage,
+        isOffline: isOffline,
+      );
     },
   );
 }
 
 class _ScanFailureSheet extends StatelessWidget {
-  const _ScanFailureSheet({this.errorMessage});
+  const _ScanFailureSheet({
+    this.errorMessage,
+    this.isOffline = false,
+  });
 
   final String? errorMessage;
+  final bool isOffline;
+
+  bool get _effectiveOffline {
+    if (isOffline) return true;
+    final String msg = (errorMessage ?? '').toLowerCase();
+    return msg.contains('sin conexión') ||
+        msg.contains('conexión a internet') ||
+        msg.contains('internet connection') ||
+        msg.contains('offline');
+  }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
+    final bool isEn = l10n.localeName == 'en';
+    final bool offlineMode = _effectiveOffline;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
@@ -302,7 +336,9 @@ class _ScanFailureSheet extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
-                    Icons.document_scanner_outlined,
+                    offlineMode
+                        ? Icons.wifi_off_rounded
+                        : Icons.document_scanner_outlined,
                     color: AppColors.warning,
                     size: 24,
                   ),
@@ -313,14 +349,22 @@ class _ScanFailureSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Lectura dificultosa',
+                        offlineMode
+                            ? l10n.offlineBannerTitle
+                            : l10n.aiScanErrorTitle,
                         style: AppTextStyles.base.copyWith(
                           fontWeight: FontWeight.w700,
                           color: AppColors.text,
                         ),
                       ),
                       Text(
-                        'La IA necesita un enfoque más cercano',
+                        offlineMode
+                            ? (isEn
+                                ? 'AI scanner requires internet'
+                                : 'El escáner IA requiere internet')
+                            : (isEn
+                                ? 'AI needs a closer focus'
+                                : 'La IA necesita un enfoque más cercano'),
                         style: AppTextStyles.xs.copyWith(
                           color: AppColors.textMuted,
                         ),
@@ -341,99 +385,118 @@ class _ScanFailureSheet extends StatelessWidget {
                 border: Border.all(color: AppColors.border),
               ),
               child: Text(
-                'Al fotografiar el ticket entero de lejos, las letras térmicas pierden nitidez y la cabecera añade ruido innecesario.',
+                offlineMode
+                    ? l10n.offlineScanError
+                    : ((errorMessage != null && errorMessage!.trim().isNotEmpty)
+                        ? errorMessage!.trim()
+                        : l10n.aiScanErrorDefault),
                 style: AppTextStyles.xs.copyWith(
                   color: AppColors.textMuted,
                   height: 1.4,
                 ),
               ),
             ),
-            const SizedBox(height: AppTokens.space16),
 
-            Text(
-              'CONSEJOS PARA UN ESCANEO PERFECTO',
-              style: AppTextStyles.xs.copyWith(
-                color: AppColors.accentText,
-                letterSpacing: 0.8,
-                fontWeight: FontWeight.w700,
+            if (offlineMode) ...<Widget>[
+              const SizedBox(height: AppTokens.space20),
+              PrimaryGradientButton(
+                label: l10n.aiScanManualFallback,
+                icon: Icons.edit_note_rounded,
+                onPressed: () =>
+                    Navigator.of(context).pop(ScanFailureAction.manualEntry),
               ),
-            ),
-            const SizedBox(height: AppTokens.space12),
+            ] else ...<Widget>[
+              const SizedBox(height: AppTokens.space16),
 
-            _buildTipRow(
-              icon: Icons.crop_free_rounded,
-              title: 'Acércate al cuerpo de productos',
-              description:
-                  'No necesitas capturar el CIF, dirección ni el pie del datáfono. Enfoca solo las líneas con precios.',
-            ),
-            const SizedBox(height: AppTokens.space8),
-            _buildTipRow(
-              icon: Icons.wb_sunny_outlined,
-              title: 'Evita reflejos y brillos directos',
-              description:
-                  'El papel térmico refleja la luz y tapa los números. Si usas flash, haz la foto con una ligera inclinación.',
-            ),
-            const SizedBox(height: AppTokens.space8),
-            _buildTipRow(
-              icon: Icons.straighten_rounded,
-              title: 'Alisa el papel en superficie plana',
-              description:
-                  'Colócalo sobre una mesa oscura para que el escáner detecte los bordes del papel sin cortar texto.',
-            ),
-            const SizedBox(height: AppTokens.space24),
+              Text(
+                isEn
+                    ? 'TIPS FOR A PERFECT SCAN'
+                    : 'CONSEJOS PARA UN ESCANEO PERFECTO',
+                style: AppTextStyles.xs.copyWith(
+                  color: AppColors.accentText,
+                  letterSpacing: 0.8,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppTokens.space12),
 
-            // Action buttons
-            ElevatedButton.icon(
+              _buildTipRow(
+                icon: Icons.straighten_rounded,
+                text: l10n.aiScanTip1,
+              ),
+              const SizedBox(height: AppTokens.space8),
+              _buildTipRow(
+                icon: Icons.crop_free_rounded,
+                text: l10n.aiScanTip2,
+              ),
+              const SizedBox(height: AppTokens.space8),
+              _buildTipRow(
+                icon: Icons.wb_sunny_outlined,
+                text: l10n.aiScanTip3,
+              ),
+              const SizedBox(height: AppTokens.space24),
+
+              // Action buttons
+              PrimaryGradientButton(
+                label: l10n.aiScanRetryCamera,
+                icon: Icons.camera_alt_outlined,
+                onPressed: () =>
+                    Navigator.of(context).pop(ScanFailureAction.retryCamera),
+              ),
+              const SizedBox(height: AppTokens.space8),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context)
+                          .pop(ScanFailureAction.retryGallery),
+                      icon: const Icon(Icons.photo_library_outlined, size: 16),
+                      label: Text(l10n.aiScanRetryGallery),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.text,
+                        side: BorderSide(color: AppColors.border),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.space8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context)
+                          .pop(ScanFailureAction.manualEntry),
+                      icon: const Icon(Icons.edit_note_rounded, size: 18),
+                      label: Text(l10n.aiScanManualFallback),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.text,
+                        side: BorderSide(color: AppColors.border),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppTokens.space8),
+            TextButton(
               onPressed: () =>
-                  Navigator.of(context).pop(ScanFailureAction.retryCamera),
-              icon: const Icon(Icons.camera_alt_outlined, size: 18),
-              label: const Text('Reintentar foto (Acercar productos)'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                  Navigator.of(context).pop(ScanFailureAction.cancel),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: AppColors.textMuted,
+              ),
+              child: Text(
+                l10n.actionCancel,
+                style: AppTextStyles.xs.copyWith(
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-            ),
-            const SizedBox(height: AppTokens.space8),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () =>
-                        Navigator.of(context).pop(ScanFailureAction.retryGallery),
-                    icon: const Icon(Icons.photo_library_outlined, size: 16),
-                    label: const Text('De Galería'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.text,
-                      side: BorderSide(color: AppColors.border),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppTokens.space8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () =>
-                        Navigator.of(context).pop(ScanFailureAction.manualEntry),
-                    icon: const Icon(Icons.edit_note_rounded, size: 18),
-                    label: const Text('Crear a mano'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.textMuted,
-                      side: BorderSide(color: AppColors.border),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             ),
           ],
         ),
@@ -443,8 +506,7 @@ class _ScanFailureSheet extends StatelessWidget {
 
   Widget _buildTipRow({
     required IconData icon,
-    required String title,
-    required String description,
+    required String text,
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,25 +514,12 @@ class _ScanFailureSheet extends StatelessWidget {
         Icon(icon, color: AppColors.accentText, size: 18),
         const SizedBox(width: AppTokens.space8),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                title,
-                style: AppTextStyles.sm.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                description,
-                style: AppTextStyles.xs.copyWith(
-                  color: AppColors.textMuted,
-                  height: 1.3,
-                ),
-              ),
-            ],
+          child: Text(
+            text,
+            style: AppTextStyles.sm.copyWith(
+              color: AppColors.text,
+              height: 1.35,
+            ),
           ),
         ),
       ],

@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/theme/kesta_categories.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
+import '../../../../core/widgets/theme_transition_host.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../bloc/tickets_cubit.dart';
 
@@ -18,6 +22,12 @@ class SearchTicketsScreen extends StatefulWidget {
 
 class _SearchTicketsScreenState extends State<SearchTicketsScreen> {
   final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.text = context.read<TicketsCubit>().state.searchQuery;
+  }
 
   @override
   void dispose() {
@@ -36,6 +46,7 @@ class _SearchTicketsScreenState extends State<SearchTicketsScreen> {
         ),
       ),
       builder: (BuildContext ctx) {
+        final AppLocalizations l10n = ctx.l10n;
         return Padding(
           padding: const EdgeInsets.all(AppTokens.space24),
           child: Column(
@@ -43,7 +54,7 @@ class _SearchTicketsScreenState extends State<SearchTicketsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Filtrar por categoría',
+                l10n.searchFilterTitle,
                 style: AppTextStyles.baseSemiBold,
               ),
               const SizedBox(height: AppTokens.space16),
@@ -52,41 +63,25 @@ class _SearchTicketsScreenState extends State<SearchTicketsScreen> {
                 runSpacing: AppTokens.space8,
                 children: <Widget>[
                   ActionChip(
-                    label: const Text('Todas'),
+                    avatar: const Icon(Icons.grid_view_rounded, size: 16),
+                    label: Text(l10n.catAllFem),
                     onPressed: () {
                       cubit.clearCategoryFilter();
                       Navigator.of(ctx).pop();
                     },
                   ),
-                  ActionChip(
-                    label: const Text('Supermercado'),
-                    onPressed: () {
-                      cubit.searchReceipts(
-                        _searchController.text,
-                        categorySlug: 'supermarket',
-                      );
-                      Navigator.of(ctx).pop();
-                    },
-                  ),
-                  ActionChip(
-                    label: const Text('Compras y Hogar'),
-                    onPressed: () {
-                      cubit.searchReceipts(
-                        _searchController.text,
-                        categorySlug: 'shopping',
-                      );
-                      Navigator.of(ctx).pop();
-                    },
-                  ),
-                  ActionChip(
-                    label: const Text('Restaurantes'),
-                    onPressed: () {
-                      cubit.searchReceipts(
-                        _searchController.text,
-                        categorySlug: 'restaurant',
-                      );
-                      Navigator.of(ctx).pop();
-                    },
+                  ...kestaCategories.map(
+                    (KestaCategoryMeta cat) => ActionChip(
+                      avatar: Icon(cat.icon, size: 16),
+                      label: Text(localizedCategoryLabel(cat.slug, l10n)),
+                      onPressed: () {
+                        cubit.searchReceipts(
+                          _searchController.text,
+                          categorySlug: cat.slug,
+                        );
+                        Navigator.of(ctx).pop();
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -99,6 +94,8 @@ class _SearchTicketsScreenState extends State<SearchTicketsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ThemeTransitionHost.watch(context);
+    final AppLocalizations l10n = context.l10n;
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -117,12 +114,18 @@ class _SearchTicketsScreenState extends State<SearchTicketsScreen> {
                         child: Row(
                           children: <Widget>[
                             IconButton(
-                              tooltip: 'Volver',
+                              tooltip: l10n.actionBack,
                               icon: Icon(
                                 Icons.arrow_back_rounded,
                                 color: AppColors.text,
                               ),
-                              onPressed: () => context.pop(),
+                              onPressed: () {
+                                if (context.canPop()) {
+                                  context.pop();
+                                } else {
+                                  context.go('/');
+                                }
+                              },
                             ),
                             Expanded(
                               child: Container(
@@ -136,12 +139,13 @@ class _SearchTicketsScreenState extends State<SearchTicketsScreen> {
                                   autofocus: true,
                                   style: AppTextStyles.sm,
                                   onChanged: (String value) {
+                                    setState(() {});
                                     context
                                         .read<TicketsCubit>()
                                         .searchReceipts(value);
                                   },
                                   decoration: InputDecoration(
-                                    hintText: 'Comercio o producto (ej. Mercadona, Leche)',
+                                    hintText: l10n.searchHint,
                                     hintStyle: AppTextStyles.sm.copyWith(
                                       color: AppColors.textMuted,
                                     ),
@@ -152,7 +156,7 @@ class _SearchTicketsScreenState extends State<SearchTicketsScreen> {
                                     suffixIcon: _searchController
                                             .text.isNotEmpty
                                         ? IconButton(
-                                            tooltip: 'Limpiar búsqueda',
+                                            tooltip: l10n.searchClearFilter,
                                             icon: Icon(
                                               Icons.cancel_rounded,
                                               size: 18,
@@ -180,7 +184,7 @@ class _SearchTicketsScreenState extends State<SearchTicketsScreen> {
                               color: AppColors.surface,
                               shape: const CircleBorder(),
                               child: IconButton(
-                                tooltip: 'Filtrar por categoría',
+                                tooltip: l10n.searchFilterTooltip,
                                 onPressed: () => _openFilterSheet(context),
                                 icon: Icon(
                                   Icons.tune_rounded,
@@ -198,9 +202,24 @@ class _SearchTicketsScreenState extends State<SearchTicketsScreen> {
                       SliverFillRemaining(
                         hasScrollBody: false,
                         child: Center(
-                          child: Text(
-                            'Sin coincidencias para tu búsqueda.',
-                            style: AppTextStyles.xs,
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppTokens.space24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Text(
+                                  l10n.searchEmptyTitle,
+                                  style: AppTextStyles.baseSemiBold,
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: AppTokens.space8),
+                                Text(
+                                  l10n.searchEmptySubtitle,
+                                  style: AppTextStyles.xs,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       )
@@ -217,7 +236,16 @@ class _SearchTicketsScreenState extends State<SearchTicketsScreen> {
                             final ReceiptEntity r = state.searchResults[index];
                             return ReceiptSummaryCard(
                               merchantName: r.merchantName,
-                              formattedDate: r.formattedDate,
+                              formattedDate: r.formattedDateForLocale(
+                                l10n.localeName,
+                              ),
+                              categorySlug: r.categorySlug,
+                              categoryName: localizedCategoryLabel(
+                                r.categorySlug,
+                                l10n,
+                              ),
+                              itemCount: r.items.length,
+                              paymentMethod: r.paymentMethod,
                               formattedTotal: formatCents(
                                 r.totalCents,
                                 currency: r.currency,

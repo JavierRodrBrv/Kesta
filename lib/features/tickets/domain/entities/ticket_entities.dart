@@ -1,5 +1,27 @@
 import 'package:equatable/equatable.dart';
 
+/// Normalizes a raw product name for grouping and price-history comparisons.
+String normalizeProductName(String raw) =>
+    raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+int _asInt(dynamic v, [int fallback = 0]) {
+  if (v is int) return v;
+  if (v is num) return v.toInt();
+  if (v is String) {
+    return num.tryParse(v.trim().replaceAll(',', '.'))?.toInt() ?? fallback;
+  }
+  return fallback;
+}
+
+double _asDouble(dynamic v, [double fallback = 0.0]) {
+  if (v is double) return v;
+  if (v is num) return v.toDouble();
+  if (v is String) {
+    return num.tryParse(v.trim().replaceAll(',', '.'))?.toDouble() ?? fallback;
+  }
+  return fallback;
+}
+
 /// Formatter helper for integer cents -> localized currency string with thousands separator (e.g. 123456 -> "1.234,56 €").
 String formatCents(int cents, {String currency = 'EUR'}) {
   final bool isNegative = cents < 0;
@@ -104,10 +126,10 @@ final class TaxBreakdownLine extends Equatable {
 
   factory TaxBreakdownLine.fromJson(Map<String, dynamic> json) {
     return TaxBreakdownLine(
-      ratePercent: ((json['rate_percent'] ?? json['ratePercent'] ?? 21) as num).toInt(),
-      netCents: ((json['net_cents'] ?? json['netCents'] ?? 0) as num).toInt(),
-      vatCents: ((json['vat_cents'] ?? json['vatCents'] ?? 0) as num).toInt(),
-      grossCents: ((json['gross_cents'] ?? json['grossCents'] ?? 0) as num).toInt(),
+      ratePercent: _asInt(json['rate_percent'] ?? json['ratePercent'], 21),
+      netCents: _asInt(json['net_cents'] ?? json['netCents']),
+      vatCents: _asInt(json['vat_cents'] ?? json['vatCents']),
+      grossCents: _asInt(json['gross_cents'] ?? json['grossCents']),
     );
   }
 
@@ -148,16 +170,32 @@ final class ReceiptLineItem extends Equatable {
   factory ReceiptLineItem.fromJson(Map<String, dynamic> json, {int fallbackIndex = 1}) {
     final String raw = (json['raw_name'] ?? json['rawName'] ?? 'Producto').toString();
     final String norm = (json['normalized_name'] ?? json['normalizedName'] ?? raw).toString();
+    final double qty = _asDouble(json['quantity'], 1.0);
+    final double weight = _asDouble(json['weight_kg'] ?? json['weightKg']);
+    final int totalCents = _asInt(
+      json['total_price_cents'] ?? json['totalPriceCents'],
+    );
+    int unitCents = _asInt(
+      json['unit_price_cents'] ?? json['unitPriceCents'],
+    );
+    int kgCents = _asInt(
+      json['price_per_kg_cents'] ?? json['pricePerKgCents'],
+    );
+    if (weight > 0 && kgCents == 0 && totalCents > 0) {
+      kgCents = (totalCents / weight).round();
+    } else if (weight <= 0 && unitCents == 0 && totalCents > 0 && qty > 0) {
+      unitCents = (totalCents / qty).round();
+    }
     return ReceiptLineItem(
       id: (json['id'] ?? 'itm-${DateTime.now().microsecondsSinceEpoch}-$fallbackIndex').toString(),
-      lineIndex: ((json['line_index'] ?? json['lineIndex'] ?? fallbackIndex) as num).toInt(),
+      lineIndex: _asInt(json['line_index'] ?? json['lineIndex'], fallbackIndex),
       rawName: raw,
       normalizedName: norm,
-      quantity: ((json['quantity'] ?? 1) as num).toDouble(),
-      unitPriceCents: ((json['unit_price_cents'] ?? json['unitPriceCents'] ?? 0) as num).toInt(),
-      weightKg: ((json['weight_kg'] ?? json['weightKg'] ?? 0) as num).toDouble(),
-      pricePerKgCents: ((json['price_per_kg_cents'] ?? json['pricePerKgCents'] ?? 0) as num).toInt(),
-      totalPriceCents: ((json['total_price_cents'] ?? json['totalPriceCents'] ?? 0) as num).toInt(),
+      quantity: qty,
+      unitPriceCents: unitCents,
+      weightKg: weight,
+      pricePerKgCents: kgCents,
+      totalPriceCents: totalCents,
     );
   }
 
@@ -228,6 +266,7 @@ String categoryLabelForSlug(String slug) {
     'shopping' => 'Compras y Hogar',
     'health' => 'Salud y Farmacia',
     'services' => 'Servicios y Facturas',
+    'other' => 'Otros Gastos',
     _ => 'Otros Gastos',
   };
 }
@@ -250,21 +289,51 @@ final class ReceiptEntity extends Equatable {
   });
 
   factory ReceiptEntity.fromJson(Map<String, dynamic> json) {
-    final String slug = (json['category_slug'] ?? json['categorySlug'] ?? 'supermarket').toString();
-    final List<dynamic> rawItems = (json['items'] ?? json['receipt_items'] ?? <dynamic>[]) as List<dynamic>;
-    final List<dynamic> rawTaxes = (json['tax_breakdown'] ?? json['taxBreakdown'] ?? <dynamic>[]) as List<dynamic>;
+    final dynamic rawCategory = json['categories'];
+    final Map<String, dynamic>? categoryMap =
+        rawCategory is Map<String, dynamic> ? rawCategory : null;
+    final String slug = (categoryMap?['slug'] ??
+            json['category_slug'] ??
+            json['categorySlug'] ??
+            'supermarket')
+        .toString();
+    final String categoryName = (categoryMap?['name_es'] ??
+            json['category_name'] ??
+            json['categoryName'] ??
+            categoryLabelForSlug(slug))
+        .toString();
+
+    final dynamic rawItemsValue = json['items'] ?? json['receipt_items'];
+    final List<dynamic> rawItems =
+        rawItemsValue is List ? rawItemsValue : const <dynamic>[];
+    final dynamic rawTaxesValue = json['tax_breakdown'] ?? json['taxBreakdown'];
+    final List<dynamic> rawTaxes =
+        rawTaxesValue is List ? rawTaxesValue : const <dynamic>[];
+
     final DateTime parsedDate = DateTime.tryParse(
           (json['purchase_date'] ?? json['purchaseDate'] ?? '').toString(),
         ) ??
         DateTime.now();
 
+    final List<ReceiptLineItem> parsedItems = <ReceiptLineItem>[
+      for (int i = 0; i < rawItems.length; i++)
+        if (rawItems[i] is Map<String, dynamic>)
+          ReceiptLineItem.fromJson(
+            rawItems[i] as Map<String, dynamic>,
+            fallbackIndex: i + 1,
+          ),
+    ]..sort(
+        (ReceiptLineItem a, ReceiptLineItem b) =>
+            a.lineIndex.compareTo(b.lineIndex),
+      );
+
     return ReceiptEntity(
       id: (json['id'] ?? 'rcp-${DateTime.now().millisecondsSinceEpoch}').toString(),
       merchantName: (json['merchant_name'] ?? json['merchantName'] ?? 'Comercio').toString(),
       categorySlug: slug,
-      categoryName: (json['category_name'] ?? json['categoryName'] ?? categoryLabelForSlug(slug)).toString(),
+      categoryName: categoryName,
       purchaseDate: parsedDate,
-      totalCents: ((json['total_cents'] ?? json['totalCents'] ?? 0) as num).toInt(),
+      totalCents: _asInt(json['total_cents'] ?? json['totalCents']),
       currency: (json['currency'] ?? 'EUR').toString(),
       isDeductible: (json['is_deductible'] ?? json['isDeductible'] ?? false) == true,
       paymentMethod: (json['payment_method'] ?? json['paymentMethod'] ?? 'Tarjeta EC').toString(),
@@ -274,14 +343,7 @@ final class ReceiptEntity extends Equatable {
           .whereType<Map<String, dynamic>>()
           .map(TaxBreakdownLine.fromJson)
           .toList(),
-      items: <ReceiptLineItem>[
-        for (int i = 0; i < rawItems.length; i++)
-          if (rawItems[i] is Map<String, dynamic>)
-            ReceiptLineItem.fromJson(
-              rawItems[i] as Map<String, dynamic>,
-              fallbackIndex: i + 1,
-            ),
-      ],
+      items: parsedItems,
     );
   }
 
@@ -299,8 +361,27 @@ final class ReceiptEntity extends Equatable {
   final String? imageLocalPath;
   final String? imageStoragePath;
 
-  String get formattedDate {
-    const List<String> months = <String>[
+  String get formattedDate => formattedDateForLocale('es');
+
+  String formattedDateForLocale(String locale) {
+    if (locale.toLowerCase().startsWith('en')) {
+      const List<String> monthsEn = <String>[
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ];
+      return '${monthsEn[purchaseDate.month - 1]} ${purchaseDate.day}, ${purchaseDate.year}';
+    }
+    const List<String> monthsEs = <String>[
       'ene',
       'feb',
       'mar',
@@ -314,7 +395,7 @@ final class ReceiptEntity extends Equatable {
       'nov',
       'dic',
     ];
-    return '${purchaseDate.day} ${months[purchaseDate.month - 1]} ${purchaseDate.year}';
+    return '${purchaseDate.day} ${monthsEs[purchaseDate.month - 1]} ${purchaseDate.year}';
   }
 
   String get slashDate =>
@@ -347,8 +428,11 @@ final class ReceiptEntity extends Equatable {
     String? categoryName,
     DateTime? purchaseDate,
     int? totalCents,
+    String? currency,
     List<ReceiptLineItem>? items,
+    List<TaxBreakdownLine>? taxBreakdown,
     bool? isDeductible,
+    String? paymentMethod,
     String? imageLocalPath,
     String? imageStoragePath,
   }) {
@@ -359,11 +443,11 @@ final class ReceiptEntity extends Equatable {
       categoryName: categoryName ?? this.categoryName,
       purchaseDate: purchaseDate ?? this.purchaseDate,
       totalCents: totalCents ?? this.totalCents,
-      currency: currency,
+      currency: currency ?? this.currency,
       items: items ?? this.items,
-      taxBreakdown: taxBreakdown,
+      taxBreakdown: taxBreakdown ?? this.taxBreakdown,
       isDeductible: isDeductible ?? this.isDeductible,
-      paymentMethod: paymentMethod,
+      paymentMethod: paymentMethod ?? this.paymentMethod,
       imageLocalPath: imageLocalPath ?? this.imageLocalPath,
       imageStoragePath: imageStoragePath ?? this.imageStoragePath,
     );
@@ -374,11 +458,14 @@ final class ReceiptEntity extends Equatable {
     id,
     merchantName,
     categorySlug,
+    categoryName,
     purchaseDate,
     totalCents,
     currency,
     items,
+    taxBreakdown,
     isDeductible,
+    paymentMethod,
     imageLocalPath,
     imageStoragePath,
   ];
@@ -447,8 +534,12 @@ final class BudgetEntity extends Equatable {
   final int currentSpentCents;
   final int alertThresholdPercent;
 
-  double get progressRatio =>
-      monthlyLimitCents > 0 ? currentSpentCents / monthlyLimitCents : 0.0;
+  double get progressRatio {
+    if (monthlyLimitCents <= 0 || currentSpentCents <= 0) {
+      return 0.0;
+    }
+    return currentSpentCents / monthlyLimitCents;
+  }
 
   bool get isWarning =>
       progressRatio * 100 >= alertThresholdPercent && progressRatio < 1.0;
@@ -481,14 +572,16 @@ final class CategorySpendPoint extends Equatable {
     required this.categoryName,
     required this.totalCents,
     required this.shareRatio,
+    this.categorySlug = '',
   });
 
+  final String categorySlug;
   final String categoryName;
   final int totalCents;
   final double shareRatio;
 
   @override
-  List<Object?> get props => <Object?>[categoryName, totalCents, shareRatio];
+  List<Object?> get props => <Object?>[categorySlug, categoryName, totalCents, shareRatio];
 }
 
 final class AnalyticsSummary extends Equatable {

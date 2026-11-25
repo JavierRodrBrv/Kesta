@@ -2,10 +2,15 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/localization/error_localizer.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/theme/kesta_categories.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
+import '../../../../core/widgets/theme_transition_host.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../bloc/tickets_cubit.dart';
 
@@ -20,18 +25,31 @@ class ReviewTicketScreen extends StatefulWidget {
 class _ReviewTicketScreenState extends State<ReviewTicketScreen> {
   late TextEditingController _dateController;
   late TextEditingController _merchantController;
+  String? _originalDraftId;
+  bool _startedFromExisting = false;
 
   @override
   void initState() {
     super.initState();
-    final ReceiptEntity? draft = context.read<TicketsCubit>().state.activeDraft;
-    final DateTime now = DateTime.now();
+    final TicketsState state = context.read<TicketsCubit>().state;
+    final ReceiptEntity? draft = state.activeDraft;
+    _originalDraftId = draft?.id;
+    _startedFromExisting = draft != null &&
+        state.receipts.any((ReceiptEntity r) => r.id == draft.id);
+    final DateTime initialDate = draft?.purchaseDate ?? DateTime.now();
+    final bool isEn = state.user.preferredLocale.toLowerCase().startsWith('en');
     _dateController = TextEditingController(
-      text: draft?.slashDate ?? '${now.day}/${now.month}/${now.year}',
+      text: _formatSlashDate(initialDate, isEn: isEn),
     );
     _merchantController = TextEditingController(
-      text: draft?.merchantName ?? 'Comercio',
+      text: draft?.merchantName ?? '',
     );
+  }
+
+  String _formatSlashDate(DateTime date, {required bool isEn}) {
+    final String d = date.day.toString().padLeft(2, '0');
+    final String m = date.month.toString().padLeft(2, '0');
+    return isEn ? '$m/$d/${date.year}' : '$d/$m/${date.year}';
   }
 
   @override
@@ -43,15 +61,25 @@ class _ReviewTicketScreenState extends State<ReviewTicketScreen> {
 
   Future<void> _pickDate() async {
     final DateTime now = DateTime.now();
+    final ReceiptEntity? draft = context.read<TicketsCubit>().state.activeDraft;
+    final DateTime firstDate = DateTime(2000);
+    final DateTime lastDate = DateTime(now.year + 2, 12, 31);
+    DateTime initialDate = draft?.purchaseDate ?? now;
+    if (initialDate.isBefore(firstDate)) {
+      initialDate = firstDate;
+    } else if (initialDate.isAfter(lastDate)) {
+      initialDate = lastDate;
+    }
+    final ThemeData baseTheme = Theme.of(context);
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: now,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(now.year + 2),
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
       builder: (BuildContext context, Widget? child) {
         return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: ColorScheme.dark(
+          data: baseTheme.copyWith(
+            colorScheme: baseTheme.colorScheme.copyWith(
               primary: AppColors.accent,
               surface: AppColors.surface,
             ),
@@ -61,199 +89,407 @@ class _ReviewTicketScreenState extends State<ReviewTicketScreen> {
       },
     );
     if (picked != null) {
-      setState(() {
-        _dateController.text =
-            '${picked.day.toString().padLeft(2, '0')}/${picked.month.toString().padLeft(2, '0')}/${picked.year}';
-      });
       if (!mounted) return;
+      final bool isEn = context.l10n.localeName == 'en';
+      setState(() {
+        _dateController.text = _formatSlashDate(picked, isEn: isEn);
+      });
       context.read<TicketsCubit>().updateDraftDate(picked);
     }
   }
 
+  DateTime? _parseStrictDate(String raw, {required bool isEn}) {
+    final String dateStr = raw.trim();
+    if (dateStr.isEmpty) return null;
+    if (dateStr.contains('/')) {
+      final List<String> parts = dateStr.split('/');
+      if (parts.length != 3) return null;
+      final int? p0 = int.tryParse(parts[0].trim());
+      final int? p1 = int.tryParse(parts[1].trim());
+      final int? year = int.tryParse(parts[2].trim());
+      final int? month = isEn ? p0 : p1;
+      final int? day = isEn ? p1 : p0;
+      if (day == null || month == null || year == null) return null;
+      if (year < 1900 || year > 2100) return null;
+      final DateTime parsed = DateTime(year, month, day);
+      if (parsed.day == day && parsed.month == month && parsed.year == year) {
+        return parsed;
+      }
+      return null;
+    }
+    if (dateStr.contains('-')) {
+      final List<String> parts = dateStr.split('-');
+      if (parts.length != 3) return null;
+      final int? year = int.tryParse(parts[0].trim());
+      final int? month = int.tryParse(parts[1].trim());
+      final int? day = int.tryParse(parts[2].trim());
+      if (day == null || month == null || year == null) return null;
+      if (year < 1900 || year > 2100) return null;
+      final DateTime parsed = DateTime(year, month, day);
+      if (parsed.day == day && parsed.month == month && parsed.year == year) {
+        return parsed;
+      }
+      return null;
+    }
+    return null;
+  }
+
+  void _showValidationSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.danger,
+        content: Text(
+          message,
+          style: AppTextStyles.smMedium.copyWith(color: AppColors.onAccent),
+        ),
+      ),
+    );
+  }
+
   Future<void> _confirmAndSave() async {
     final TicketsCubit cubit = context.read<TicketsCubit>();
-    cubit.updateDraftMerchant(_merchantController.text);
+    if (cubit.state.status == TicketsStatus.saving) return;
+    final AppLocalizations l10n = context.l10n;
 
-    final String dateStr = _dateController.text.trim();
-    if (dateStr.isNotEmpty) {
-      try {
-        DateTime? parsed;
-        if (dateStr.contains('/')) {
-          final List<String> parts = dateStr.split('/');
-          if (parts.length == 3) {
-            final int day = int.parse(parts[0]);
-            final int month = int.parse(parts[1]);
-            final int year = int.parse(parts[2]);
-            parsed = DateTime(year, month, day);
-          }
-        } else if (dateStr.contains('-')) {
-          parsed = DateTime.tryParse(dateStr);
-        }
-        if (parsed != null) {
-          cubit.updateDraftDate(parsed);
-        }
-      } catch (_) {}
+    final String merchant = _merchantController.text.trim();
+    if (merchant.isEmpty) {
+      _showValidationSnackBar(l10n.reviewErrMerchantEmpty);
+      return;
     }
+
+    final DateTime? parsedDate = _parseStrictDate(
+      _dateController.text,
+      isEn: l10n.localeName == 'en',
+    );
+    if (parsedDate == null) {
+      _showValidationSnackBar(l10n.reviewErrDateInvalid);
+      return;
+    }
+
+    final ReceiptEntity? draft = cubit.state.activeDraft;
+    if (draft == null || draft.items.isEmpty) {
+      _showValidationSnackBar(l10n.reviewErrNoItems);
+      return;
+    }
+
+    cubit.updateDraftMerchant(merchant);
+    cubit.updateDraftDate(parsedDate);
 
     final bool ok = await cubit.saveDraftReceipt();
     if (!mounted) return;
     if (ok) {
       final String? savedId = cubit.state.selectedReceipt?.id;
-      if (savedId != null) {
-        context.pushReplacement('/tickets/$savedId');
+      if (_startedFromExisting) {
+        if (savedId != null &&
+            savedId == _originalDraftId &&
+            context.canPop()) {
+          context.pop();
+        } else if (savedId != null) {
+          context.go('/');
+          context.push('/tickets/$savedId');
+        } else {
+          context.go('/');
+        }
       } else {
-        context.go('/');
+        if (savedId != null) {
+          context.pushReplacement('/tickets/$savedId');
+        } else {
+          context.go('/');
+        }
       }
+    } else {
+      _showValidationSnackBar(
+        localizedFailureMessage(
+          cubit.state.failure,
+          l10n,
+          fallback: cubit.state.errorMessage ?? l10n.reviewErrSaveFailed,
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Volver',
-          icon: Icon(Icons.arrow_back_rounded, color: AppColors.accentText),
-          onPressed: () => context.pop(),
-        ),
-        title: const Text('Editar Ticket'),
-        actions: <Widget>[
-          IconButton(
-            tooltip: 'Confirmar y guardar en Kesta',
-            icon: Icon(Icons.check_rounded, color: AppColors.accentText),
-            onPressed: _confirmAndSave,
-          ),
-        ],
-      ),
-      body: BlocBuilder<TicketsCubit, TicketsState>(
-        builder: (BuildContext context, TicketsState state) {
-          final ReceiptEntity? draft = state.activeDraft;
-          if (draft == null) {
-            return Center(
-              child: Text('No hay ningún borrador activo.', style: AppTextStyles.sm),
-            );
-          }
+    ThemeTransitionHost.watch(context);
+    final AppLocalizations l10n = context.l10n;
+    return BlocBuilder<TicketsCubit, TicketsState>(
+      builder: (BuildContext context, TicketsState state) {
+        final ReceiptEntity? draft = state.activeDraft;
+        final bool isSaving = state.status == TicketsStatus.saving;
 
-          final bool hasLocalPhoto = draft.imageLocalPath != null &&
-              File(draft.imageLocalPath!).existsSync();
-
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppTokens.maxContentWidth,
-              ),
-              child: CustomScrollView(
-                slivers: <Widget>[
-                  SliverPadding(
-                    padding: const EdgeInsets.all(AppTokens.space16),
-                    sliver: SliverToBoxAdapter(
-                      child: Container(
-                        padding: const EdgeInsets.all(AppTokens.space16),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: AppTokens.borderLg,
-                        ),
-                        child: Column(
-                          children: <Widget>[
-                            if (hasLocalPhoto) ...<Widget>[
-                              ClipRRect(
-                                borderRadius: AppTokens.borderMd,
-                                child: Image.file(
-                                  File(draft.imageLocalPath!),
-                                  height: 140,
-                                  width: double.infinity,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                              const SizedBox(height: AppTokens.space12),
-                            ],
-                            DarkTextField(
-                              label: 'Comercio',
-                              controller: _merchantController,
-                              nestedInSurface: true,
-                            ),
-                            const SizedBox(height: AppTokens.space12),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: <Widget>[
-                                Expanded(
-                                  child: DarkTextField(
-                                    label: 'Fecha (DD/MM/AAAA)',
-                                    controller: _dateController,
-                                    nestedInSurface: true,
-                                  ),
-                                ),
-                                const SizedBox(width: AppTokens.space8),
-                                IconButton.filledTonal(
-                                  tooltip: 'Seleccionar fecha',
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: AppColors.surfaceElevated,
-                                    shape: const RoundedRectangleBorder(
-                                      borderRadius: AppTokens.borderMd,
-                                    ),
-                                    padding: const EdgeInsets.all(AppTokens.space12),
-                                  ),
-                                  onPressed: _pickDate,
-                                  icon: Icon(
-                                    Icons.calendar_month_rounded,
-                                    color: AppColors.accentText,
-                                    size: 20,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+        return Scaffold(
+          backgroundColor: AppColors.bg,
+          appBar: AppBar(
+            leading: IconButton(
+              tooltip: l10n.actionBack,
+              icon: Icon(Icons.arrow_back_rounded, color: AppColors.accentText),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/');
+                }
+              },
+            ),
+            title: Text(l10n.reviewTitle),
+            actions: <Widget>[
+              if (isSaving)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTokens.space16,
+                  ),
+                  child: Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: AppColors.accentText,
                       ),
                     ),
                   ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.space20,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                )
+              else
+                IconButton(
+                  tooltip: l10n.reviewConfirmTooltip,
+                  icon: Icon(Icons.check_rounded, color: AppColors.accentText),
+                  onPressed: draft == null ? null : _confirmAndSave,
+                ),
+            ],
+          ),
+          body: draft == null
+              ? Center(
+                  child: Text(
+                    l10n.reviewNoDraft,
+                    style: AppTextStyles.sm,
+                  ),
+                )
+              : _buildDraftBody(context, state, draft),
+        );
+      },
+    );
+  }
+
+  Widget _buildDraftBody(
+    BuildContext context,
+    TicketsState state,
+    ReceiptEntity draft,
+  ) {
+    final AppLocalizations l10n = context.l10n;
+    final bool hasLocalPhoto = draft.imageLocalPath != null &&
+        !draft.imageLocalPath!.toLowerCase().endsWith('.pdf') &&
+        File(draft.imageLocalPath!).existsSync();
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppTokens.maxContentWidth,
+        ),
+        child: CustomScrollView(
+          slivers: <Widget>[
+            SliverPadding(
+              padding: const EdgeInsets.all(AppTokens.space16),
+              sliver: SliverToBoxAdapter(
+                child: Container(
+                  padding: const EdgeInsets.all(AppTokens.space16),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: AppTokens.borderLg,
+                  ),
+                  child: Column(
+                    children: <Widget>[
+                      if (hasLocalPhoto) ...<Widget>[
+                        ClipRRect(
+                          borderRadius: AppTokens.borderMd,
+                          child: Image.file(
+                            File(draft.imageLocalPath!),
+                            height: 140,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                        const SizedBox(height: AppTokens.space12),
+                      ],
+                      DarkTextField(
+                        label: l10n.reviewMerchantLabel,
+                        controller: _merchantController,
+                        nestedInSurface: true,
+                        onChanged: (String val) {
+                          context.read<TicketsCubit>().updateDraftMerchant(val);
+                        },
+                      ),
+                      const SizedBox(height: AppTokens.space12),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: <Widget>[
-                          Text('Productos', style: AppTextStyles.baseSemiBold),
-                          PrimaryGradientButton(
-                            label: 'Añadir',
-                            icon: Icons.add_circle_outline_rounded,
-                            isCompact: true,
-                            onPressed: () =>
-                                context.read<TicketsCubit>().addDraftLineItem(),
+                          Expanded(
+                            child: DarkTextField(
+                              label: l10n.reviewDateLabel,
+                              controller: _dateController,
+                              nestedInSurface: true,
+                            ),
+                          ),
+                          const SizedBox(width: AppTokens.space8),
+                          IconButton.filledTonal(
+                            tooltip: l10n.reviewPickDateTooltip,
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.surfaceElevated,
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: AppTokens.borderMd,
+                              ),
+                              padding: const EdgeInsets.all(AppTokens.space12),
+                            ),
+                            onPressed: _pickDate,
+                            icon: Icon(
+                              Icons.calendar_month_rounded,
+                              color: AppColors.accentText,
+                              size: 20,
+                            ),
                           ),
                         ],
                       ),
-                    ),
+                      const SizedBox(height: AppTokens.space12),
+                      _CategoryDropdownField(
+                        selectedSlug: draft.categorySlug,
+                        onChanged: (String slug) {
+                          context.read<TicketsCubit>().updateDraftCategory(slug);
+                        },
+                      ),
+                      const SizedBox(height: AppTokens.space12),
+                      Material(
+                        color: AppColors.bg,
+                        borderRadius: AppTokens.borderSm,
+                        clipBehavior: Clip.antiAlias,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: AppTokens.borderSm,
+                            border: Border.all(color: AppColors.borderInput),
+                          ),
+                          child: SwitchListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppTokens.space12,
+                            ),
+                            activeThumbColor: AppColors.accentText,
+                            title: Text(
+                              l10n.reviewDeductibleTitle,
+                              style: AppTextStyles.smMedium,
+                            ),
+                            subtitle: Text(
+                              l10n.reviewDeductibleSubtitle,
+                              style: AppTextStyles.xs,
+                            ),
+                            value: draft.isDeductible,
+                            onChanged: (bool val) {
+                              context
+                                  .read<TicketsCubit>()
+                                  .updateDraftDeductible(val);
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppTokens.space16,
-                      AppTokens.space12,
-                      AppTokens.space16,
-                      AppTokens.space48,
-                    ),
-                    sliver: SliverList.separated(
-                      itemCount: draft.items.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppTokens.space16),
-                      itemBuilder: (BuildContext context, int index) {
-                        final ReceiptLineItem item = draft.items[index];
-                        return _EditableLineItemCardWidget(
-                          key: ValueKey<String>(item.id),
-                          index: index,
-                          item: item,
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          );
-        },
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppTokens.space16,
+                0,
+                AppTokens.space16,
+                AppTokens.space16,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTokens.space16,
+                    vertical: AppTokens.space12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: AppTokens.borderMd,
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            l10n.reviewTicketTotalLabel,
+                            style: AppTextStyles.xs,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.homeProductCount(draft.items.length),
+                            style: AppTextStyles.xs.copyWith(
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        formatCents(
+                          draft.totalCents,
+                          currency: state.user.defaultCurrency,
+                        ),
+                        style: AppTextStyles.lg.copyWith(
+                          color: AppColors.accentText,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.space20,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    Text(
+                      l10n.reviewProductsHeader,
+                      style: AppTextStyles.baseSemiBold,
+                    ),
+                    PrimaryGradientButton(
+                      label: l10n.actionAdd,
+                      icon: Icons.add_circle_outline_rounded,
+                      isCompact: true,
+                      onPressed: () =>
+                          context.read<TicketsCubit>().addDraftLineItem(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppTokens.space16,
+                AppTokens.space12,
+                AppTokens.space16,
+                AppTokens.space48,
+              ),
+              sliver: SliverList.separated(
+                itemCount: draft.items.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppTokens.space16),
+                itemBuilder: (BuildContext context, int index) {
+                  final ReceiptLineItem item = draft.items[index];
+                  return _EditableLineItemCardWidget(
+                    key: ValueKey<String>(item.id),
+                    index: index,
+                    item: item,
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -282,6 +518,7 @@ class _EditableLineItemCardWidgetState
   late final TextEditingController _weightCtrl;
   late final TextEditingController _priceKgCtrl;
   late final TextEditingController _totalCtrl;
+  bool _lastEditedTotal = false;
 
   @override
   void initState() {
@@ -293,8 +530,11 @@ class _EditableLineItemCardWidgetState
     _unitCtrl = TextEditingController(
       text: (widget.item.unitPriceCents / 100).toStringAsFixed(2),
     );
+    final int millis = (widget.item.weightKg * 1000).round();
     _weightCtrl = TextEditingController(
-      text: widget.item.weightKg.toStringAsFixed(2),
+      text: millis % 10 != 0
+          ? widget.item.weightKg.toStringAsFixed(3)
+          : widget.item.weightKg.toStringAsFixed(2),
     );
     _priceKgCtrl = TextEditingController(
       text: (widget.item.pricePerKgCents / 100).toStringAsFixed(2),
@@ -315,13 +555,60 @@ class _EditableLineItemCardWidgetState
     super.dispose();
   }
 
-  void _syncItem() {
-    final double qty = double.tryParse(_qtyCtrl.text) ?? 1.0;
+  double? _parseDecimal(String raw) {
+    final String normalized = raw.trim().replaceAll(',', '.');
+    if (normalized.isEmpty) return null;
+    return double.tryParse(normalized);
+  }
+
+  void _onNameChanged(String val) {
+    context.read<TicketsCubit>().updateDraftLineItem(
+      widget.index,
+      widget.item.copyWith(
+        rawName: val,
+        normalizedName: normalizeProductName(val),
+      ),
+    );
+  }
+
+  void _onTotalChanged(String val) {
+    _lastEditedTotal = true;
+    final double? parsedTotal = _parseDecimal(val);
+    if (parsedTotal == null || parsedTotal < 0) return;
+
+    final int totalCents = (parsedTotal * 100).round();
+    final double qty = _parseDecimal(_qtyCtrl.text) ?? 1.0;
+    final double weight = _parseDecimal(_weightCtrl.text) ?? 0.0;
+    final int kgCents = ((_parseDecimal(_priceKgCtrl.text) ?? 0.0) * 100).round();
+    int unitCents = ((_parseDecimal(_unitCtrl.text) ?? 0.0) * 100).round();
+
+    if (weight <= 0 && qty > 0) {
+      unitCents = (totalCents / qty).round();
+      _unitCtrl.text = (unitCents / 100).toStringAsFixed(2);
+    }
+
+    context.read<TicketsCubit>().updateDraftLineItem(
+      widget.index,
+      widget.item.copyWith(
+        rawName: _nameCtrl.text,
+        normalizedName: normalizeProductName(_nameCtrl.text),
+        quantity: qty,
+        unitPriceCents: unitCents,
+        weightKg: weight,
+        pricePerKgCents: kgCents,
+        totalPriceCents: totalCents,
+      ),
+    );
+  }
+
+  void _onComponentChanged(String _) {
+    _lastEditedTotal = false;
+    final double qty = _parseDecimal(_qtyCtrl.text) ?? 1.0;
     final int unitCents =
-        ((double.tryParse(_unitCtrl.text) ?? 0.0) * 100).round();
-    final double weight = double.tryParse(_weightCtrl.text) ?? 0.0;
+        ((_parseDecimal(_unitCtrl.text) ?? 0.0) * 100).round();
+    final double weight = _parseDecimal(_weightCtrl.text) ?? 0.0;
     final int kgCents =
-        ((double.tryParse(_priceKgCtrl.text) ?? 0.0) * 100).round();
+        ((_parseDecimal(_priceKgCtrl.text) ?? 0.0) * 100).round();
     final int computedTotal = weight > 0 && kgCents > 0
         ? (weight * kgCents).round()
         : (qty * unitCents).round();
@@ -331,7 +618,7 @@ class _EditableLineItemCardWidgetState
       widget.index,
       widget.item.copyWith(
         rawName: _nameCtrl.text,
-        normalizedName: _nameCtrl.text,
+        normalizedName: normalizeProductName(_nameCtrl.text),
         quantity: qty,
         unitPriceCents: unitCents,
         weightKg: weight,
@@ -341,8 +628,20 @@ class _EditableLineItemCardWidgetState
     );
   }
 
+  void _syncItem() {
+    if (_lastEditedTotal) {
+      final double? parsedTotal = _parseDecimal(_totalCtrl.text);
+      if (parsedTotal != null && parsedTotal >= 0) {
+        _onTotalChanged(_totalCtrl.text);
+        return;
+      }
+    }
+    _onComponentChanged('');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
     return Container(
       padding: const EdgeInsets.all(AppTokens.space16),
       decoration: BoxDecoration(
@@ -358,7 +657,7 @@ class _EditableLineItemCardWidgetState
             children: <Widget>[
               Text('#${widget.item.lineIndex}', style: AppTextStyles.smMedium),
               IconButton(
-                tooltip: 'Eliminar producto #${widget.item.lineIndex}',
+                tooltip: l10n.reviewDeleteItemTooltip(widget.item.lineIndex),
                 onPressed: () => context
                     .read<TicketsCubit>()
                     .removeDraftLineItem(widget.index),
@@ -370,30 +669,35 @@ class _EditableLineItemCardWidgetState
             ],
           ),
           DarkTextField(
-            label: 'Nombre',
+            label: l10n.reviewItemNameLabel,
             controller: _nameCtrl,
             nestedInSurface: true,
+            onChanged: _onNameChanged,
           ),
           const SizedBox(height: AppTokens.space12),
           Row(
             children: <Widget>[
               Expanded(
                 child: DarkTextField(
-                  label: 'Cantidad',
+                  label: l10n.reviewItemQtyLabel,
                   controller: _qtyCtrl,
-                  keyboardType: TextInputType.number,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   nestedInSurface: true,
+                  onChanged: _onComponentChanged,
                 ),
               ),
               const SizedBox(width: AppTokens.space12),
               Expanded(
                 child: DarkTextField(
-                  label: 'Precio unitario',
+                  label: l10n.reviewItemUnitPriceLabel,
                   controller: _unitCtrl,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
                   nestedInSurface: true,
+                  onChanged: _onComponentChanged,
                 ),
               ),
             ],
@@ -403,23 +707,25 @@ class _EditableLineItemCardWidgetState
             children: <Widget>[
               Expanded(
                 child: DarkTextField(
-                  label: 'Peso (kg)',
+                  label: l10n.reviewItemWeightLabel,
                   controller: _weightCtrl,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
                   nestedInSurface: true,
+                  onChanged: _onComponentChanged,
                 ),
               ),
               const SizedBox(width: AppTokens.space12),
               Expanded(
                 child: DarkTextField(
-                  label: 'Precio por kg',
+                  label: l10n.reviewItemPricePerKgLabel,
                   controller: _priceKgCtrl,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
                   nestedInSurface: true,
+                  onChanged: _onComponentChanged,
                 ),
               ),
             ],
@@ -429,24 +735,62 @@ class _EditableLineItemCardWidgetState
             children: <Widget>[
               Expanded(
                 child: DarkTextField(
-                  label: 'Precio total',
+                  label: l10n.reviewItemTotalPriceLabel,
                   controller: _totalCtrl,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
                   nestedInSurface: true,
+                  onChanged: _onTotalChanged,
                 ),
               ),
               const SizedBox(width: AppTokens.space12),
               TextButton.icon(
                 onPressed: _syncItem,
                 icon: const Icon(Icons.sync_rounded, size: 18),
-                label: const Text('Recalcular'),
+                label: Text(l10n.reviewRecalculate),
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CategoryDropdownField extends StatelessWidget {
+  const _CategoryDropdownField({
+    required this.selectedSlug,
+    required this.onChanged,
+  });
+
+  final String selectedSlug;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
+    final List<KestaDropdownOption<String>> options = kestaCategories
+        .map(
+          (KestaCategoryMeta c) => KestaDropdownOption<String>(
+            value: c.slug,
+            label: localizedCategoryLabel(c.slug, l10n),
+            icon: c.icon,
+          ),
+        )
+        .toList();
+    final String safeValue = options.any(
+      (KestaDropdownOption<String> o) => o.value == selectedSlug,
+    )
+        ? selectedSlug
+        : 'other';
+    return KestaDropdownField<String>(
+      label: l10n.reviewCategoryLabel,
+      sheetTitle: l10n.reviewCategorySheetTitle,
+      value: safeValue,
+      options: options,
+      nestedInSurface: true,
+      onChanged: onChanged,
     );
   }
 }

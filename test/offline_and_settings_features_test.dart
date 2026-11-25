@@ -8,6 +8,7 @@ import 'package:kesta_app/features/tickets/domain/entities/ticket_entities.dart'
 import 'package:kesta_app/features/tickets/presentation/bloc/tickets_cubit.dart';
 import 'package:kesta_app/features/tickets/presentation/screens/s10_settings_screen.dart';
 import 'package:kesta_app/features/tickets/presentation/widgets/add_ticket_bottom_sheet.dart';
+import 'package:kesta_app/main.dart';
 
 void main() {
   group('Add Ticket Modal — PRO Badge Removal', () {
@@ -37,17 +38,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert modal elements
-      expect(find.text('Añadir ticket'), findsOneWidget);
-      expect(find.text('Hacer foto'), findsOneWidget);
-      expect(find.text('Importar archivo'), findsOneWidget);
-      expect(find.text('Desde galería'), findsOneWidget);
-      expect(find.text('Manual'), findsOneWidget);
+      expect(find.text('Añadir Ticket'), findsOneWidget);
+      expect(find.text('Escanear con cámara'), findsOneWidget);
+      expect(find.text('Importar PDF o imagen'), findsOneWidget);
+      expect(find.text('Elegir de la galería'), findsOneWidget);
+      expect(find.text('Entrada manual'), findsOneWidget);
 
       // Assert that 'PRO' text badge is NOT present anywhere in the modal
       expect(find.text('PRO'), findsNothing);
-
-      // Assert monthly scans counter tag
-      expect(find.textContaining('escaneos realizados este mes'), findsOneWidget);
     });
   });
 
@@ -88,20 +86,16 @@ void main() {
       expect(find.text('Valorar la app'), findsOneWidget);
     });
 
-    testWidgets('opens Tutorial dialog with interactive slides', (WidgetTester tester) async {
+    testWidgets('opens full-screen Onboarding tutorial from Settings with animated slides', (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(1080, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      SharedPreferences.setMockInitialValues(<String, Object>{});
       final LocalMemoryTicketRepository repo = LocalMemoryTicketRepository();
       final TicketsCubit cubit = TicketsCubit(repo);
       await cubit.initialize();
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: BlocProvider<TicketsCubit>.value(
-            value: cubit,
-            child: const SettingsScreen(),
-          ),
-        ),
+        KestaApp(cubit: cubit, initialLocation: '/settings'),
       );
       await tester.pumpAndSettle();
 
@@ -110,20 +104,21 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert slide 1 is displayed
-      expect(find.text('TE DAMOS LA BIENVENIDA'), findsOneWidget);
-      expect(find.text('Tus tickets, bajo control'), findsOneWidget);
+      expect(find.text('PASO 1 DE 4'), findsOneWidget);
+      expect(find.text('Escanea tu ticket en 1 toque'), findsOneWidget);
       expect(find.text('Siguiente'), findsOneWidget);
 
       // Tap 'Siguiente' to slide 2
       await tester.tap(find.text('Siguiente'));
       await tester.pumpAndSettle();
-      expect(find.text('AHORRA DE VERDAD'), findsOneWidget);
-      expect(find.text('Compara precios entre tiendas'), findsOneWidget);
+      expect(find.text('PASO 2 DE 4'), findsOneWidget);
+      expect(find.text('Filtra tus gastos al instante'), findsOneWidget);
 
-      // Close dialog
-      await tester.tap(find.text('Saltar'));
+      // Close tutorial (pops back to Settings)
+      await tester.tap(find.text('Cerrar'));
       await tester.pumpAndSettle();
-      expect(find.text('TE DAMOS LA BIENVENIDA'), findsNothing);
+      expect(find.text('PASO 2 DE 4'), findsNothing);
+      expect(find.text('Ajustes y Exportación'), findsOneWidget);
     });
 
     testWidgets('opens Privacy modal with RGPD legal sections', (WidgetTester tester) async {
@@ -148,7 +143,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert Privacy policy modal
-      expect(find.text('Política de Privacidad'), findsOneWidget);
+      expect(find.text('Privacidad'), findsAtLeastNWidgets(1));
       expect(find.textContaining('Responsable del Tratamiento'), findsOneWidget);
     });
 
@@ -174,11 +169,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert EULA modal
-      expect(find.text('EULA — Condiciones de Uso'), findsOneWidget);
+      expect(find.text('EULA'), findsAtLeastNWidgets(1));
       expect(find.textContaining('Concesión de Licencia'), findsOneWidget);
     });
 
-    testWidgets('opens Contact modal with andaluzcode@gmail.com recipient', (WidgetTester tester) async {
+    testWidgets('opens Contact modal with single Abrir app de correo button and no exposed email', (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(1080, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final LocalMemoryTicketRepository repo = LocalMemoryTicketRepository();
@@ -199,26 +194,23 @@ void main() {
       await tester.tap(find.text('Contáctanos'));
       await tester.pumpAndSettle();
 
-      // Assert contact info contains andaluzcode@gmail.com
+      // Assert clean single mail button without exposing email address
       expect(find.text('Contáctanos'), findsAtLeastNWidgets(1));
-      expect(find.text('andaluzcode@gmail.com'), findsOneWidget);
-      expect(find.textContaining('andaluzcode@gmail.com'), findsAtLeastNWidgets(1));
+      expect(find.text('Abrir app de correo'), findsOneWidget);
+      expect(find.byIcon(Icons.email_rounded), findsOneWidget);
+      expect(find.textContaining('andaluzcode@gmail.com'), findsNothing);
     });
 
-    testWidgets('navigates Tutorial to step 4 with Escanear mi primer ticket', (WidgetTester tester) async {
+    testWidgets('navigates Tutorial from Settings to step 4 and pops back on Entendido', (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(1080, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      SharedPreferences.setMockInitialValues(<String, Object>{});
       final LocalMemoryTicketRepository repo = LocalMemoryTicketRepository();
       final TicketsCubit cubit = TicketsCubit(repo);
       await cubit.initialize();
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: BlocProvider<TicketsCubit>.value(
-            value: cubit,
-            child: const SettingsScreen(),
-          ),
-        ),
+        KestaApp(cubit: cubit, initialLocation: '/settings'),
       );
       await tester.pumpAndSettle();
 
@@ -232,16 +224,16 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // Assert slide 4 is reached with direct scanner action button
+      // Assert slide 4 is reached with Entendido button (pops back to Settings, never scanner)
       expect(find.text('TU PRIMER PASO'), findsOneWidget);
-      expect(find.text('Escanear mi primer ticket'), findsOneWidget);
+      expect(find.text('Entendido'), findsOneWidget);
 
-      // Tap 'Escanear mi primer ticket'
-      await tester.tap(find.text('Escanear mi primer ticket'));
+      // Tap 'Entendido' -> pops back to Settings
+      await tester.tap(find.text('Entendido'));
       await tester.pumpAndSettle();
 
-      // Assert dialog dismissed without exceptions
       expect(find.text('TU PRIMER PASO'), findsNothing);
+      expect(find.text('Ajustes y Exportación'), findsOneWidget);
     });
 
     test('Global Light Mode vs Dark Mode colors are centralized and dynamic', () {

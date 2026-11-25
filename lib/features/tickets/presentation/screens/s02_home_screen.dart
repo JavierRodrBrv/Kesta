@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/localization/app_strings.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/theme/kesta_categories.dart';
 import '../../../../core/widgets/kesta_motion.dart';
+import '../../../../core/widgets/kesta_loading_widgets.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
+import '../../../../core/widgets/theme_transition_host.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../bloc/tickets_cubit.dart';
 import '../widgets/add_ticket_bottom_sheet.dart';
@@ -22,38 +26,40 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   String? _selectedCategorySlug;
 
-  static const List<({String? slug, String label, IconData icon})> _categories =
-      <({String? slug, String label, IconData icon})>[
-    (slug: null, label: 'Todos', icon: Icons.grid_view_rounded),
-    (slug: 'supermarket', label: 'Supermercado', icon: Icons.shopping_cart_outlined),
-    (slug: 'health', label: 'Salud y Farmacia', icon: Icons.medical_services_outlined),
-    (slug: 'restaurant', label: 'Restaurantes', icon: Icons.restaurant_rounded),
-    (slug: 'shopping', label: 'Compras', icon: Icons.shopping_bag_outlined),
-    (slug: 'transport', label: 'Transporte', icon: Icons.directions_car_outlined),
+  static final List<({String? slug, IconData icon})> _categories =
+      <({String? slug, IconData icon})>[
+    (slug: null, icon: Icons.grid_view_rounded),
+    ...kestaCategories.map(
+      (KestaCategoryMeta c) => (
+        slug: c.slug,
+        icon: c.icon,
+      ),
+    ),
   ];
 
   Future<void> _confirmDelete(
     BuildContext context,
     ReceiptEntity receipt,
   ) async {
+    final AppLocalizations l10n = context.l10n;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: Text('Eliminar ticket', style: AppTextStyles.baseSemiBold),
+        title: Text(l10n.homeDeleteTicketTitle, style: AppTextStyles.baseSemiBold),
         content: Text(
-          '¿Seguro que deseas borrar el ticket de ${receipt.merchantName}?',
+          l10n.homeDeleteTicketConfirm(receipt.merchantName),
           style: AppTextStyles.sm,
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
+            child: Text(l10n.actionCancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
-              'Eliminar',
+              l10n.actionDelete,
               style: AppTextStyles.smMedium.copyWith(color: AppColors.danger),
             ),
           ),
@@ -66,6 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showTicketOptions(BuildContext context, ReceiptEntity receipt) {
+    final AppLocalizations l10n = context.l10n;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -84,13 +91,13 @@ class _HomeScreenState extends State<HomeScreen> {
             children: <Widget>[
               Text(receipt.merchantName, style: AppTextStyles.baseSemiBold),
               Text(
-                '${receipt.formattedDate} • ${formatCents(receipt.totalCents, currency: receipt.currency)}',
+                '${receipt.formattedDateForLocale(l10n.localeName)} • ${formatCents(receipt.totalCents, currency: receipt.currency)}',
                 style: AppTextStyles.xs,
               ),
               const SizedBox(height: AppTokens.space16),
               ListTile(
                 leading: Icon(Icons.receipt_long_rounded, color: AppColors.text),
-                title: Text('Ver detalles del ticket', style: AppTextStyles.base),
+                title: Text(l10n.homeViewDetails, style: AppTextStyles.base),
                 onTap: () {
                   Navigator.of(ctx).pop();
                   context.push('/tickets/${receipt.id}');
@@ -98,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               ListTile(
                 leading: Icon(Icons.delete_outline_rounded, color: AppColors.danger),
-                title: Text('Eliminar ticket',
+                title: Text(l10n.homeDeleteTicketAction,
                     style: AppTextStyles.base.copyWith(color: AppColors.danger)),
                 onTap: () {
                   Navigator.of(ctx).pop();
@@ -114,6 +121,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ThemeTransitionHost.watch(context);
+    final AppLocalizations l10n = context.l10n;
     return BlocBuilder<TicketsCubit, TicketsState>(
       builder: (BuildContext context, TicketsState state) {
         final List<ReceiptEntity> filteredList = _selectedCategorySlug == null
@@ -138,8 +147,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     constraints: const BoxConstraints(
                       maxWidth: AppTokens.maxContentWidth,
                     ),
-                    child: CustomScrollView(
-                      slivers: <Widget>[
+                    child: RefreshIndicator(
+                      color: AppColors.accentText,
+                      backgroundColor: AppColors.surface,
+                      onRefresh: () =>
+                          context.read<TicketsCubit>().syncWithCloud(),
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        slivers: <Widget>[
                         SliverPadding(
                           padding: const EdgeInsets.fromLTRB(
                             AppTokens.space20,
@@ -153,7 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: <Widget>[
                                 Semantics(
                                   button: true,
-                                  label: 'Abrir ajustes y perfil',
+                                  label: l10n.homeSettingsTooltip,
                                   child: InkWell(
                                     borderRadius: AppTokens.borderPill,
                                     onTap: () => context.push('/settings'),
@@ -198,9 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             ),
                                             const SizedBox(width: AppTokens.space4),
                                             Text(
-                                              AppStrings.isEnglish(state.user.preferredLocale)
-                                                  ? 'Offline Mode'
-                                                  : 'Modo Offline',
+                                              l10n.offlineChip,
                                               style: AppTextStyles.xs.copyWith(
                                                 color: AppColors.warning,
                                                 fontWeight: FontWeight.w600,
@@ -210,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ),
                                     IconButton(
-                                      tooltip: 'Buscar tickets',
+                                      tooltip: l10n.homeSearchTooltip,
                                       onPressed: () =>
                                           context.push('/tickets/search'),
                                       icon: Icon(
@@ -233,7 +248,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text(
-                                  'Bienvenido de nuevo,',
+                                  l10n.homeWelcomeBack,
                                   style: AppTextStyles.xs,
                                 ),
                                 const SizedBox(height: AppTokens.space4),
@@ -273,7 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       CrossAxisAlignment.start,
                                                   children: <Widget>[
                                                     Text(
-                                                      'Gasto registrado en tickets',
+                                                      l10n.homeTotalSpentLabel,
                                                       style: AppTextStyles.xs,
                                                       maxLines: 1,
                                                       overflow: TextOverflow.ellipsis,
@@ -282,7 +297,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       height: AppTokens.space4,
                                                     ),
                                                     AnimatedMetricText(
-                                                      formatCents(totalSpentAll),
+                                                      formatCents(
+                                                        totalSpentAll,
+                                                        currency: state
+                                                            .user
+                                                            .defaultCurrency,
+                                                      ),
                                                       style:
                                                           AppTextStyles.amountAccent,
                                                     ),
@@ -303,7 +323,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   mainAxisSize: MainAxisSize.min,
                                                   children: <Widget>[
                                                     Text(
-                                                      '${state.receipts.length} ${state.receipts.length == 1 ? "ticket" : "tickets"}',
+                                                      l10n.homeReceiptCount(
+                                                        state.receipts.length,
+                                                      ),
                                                       style: AppTextStyles.xs
                                                           .copyWith(
                                                         color: AppColors.accentText,
@@ -337,8 +359,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                       separatorBuilder: (_, _) =>
                                           const SizedBox(width: AppTokens.space8),
                                       itemBuilder: (BuildContext _, int idx) {
-                                        final ({IconData icon, String label, String? slug}) cat =
+                                        final ({IconData icon, String? slug}) cat =
                                             _categories[idx];
+                                        final String catLabel = cat.slug == null
+                                            ? l10n.catAll
+                                            : localizedCategoryLabel(
+                                                cat.slug,
+                                                l10n,
+                                              );
                                         final bool isSelected =
                                             _selectedCategorySlug == cat.slug;
                                         return TactilePress(
@@ -391,7 +419,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   ),
                                                   const SizedBox(width: 6),
                                                   Text(
-                                                    cat.label,
+                                                    catLabel,
                                                     style: AppTextStyles.xs
                                                         .copyWith(
                                                       color: isSelected
@@ -416,7 +444,17 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                         ),
-                        if (filteredList.isEmpty)
+                        if (state.status == TicketsStatus.loading &&
+                            state.receipts.isEmpty)
+                          const SliverPadding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: AppTokens.space16,
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: ReceiptSkeletonList(itemCount: 5),
+                            ),
+                          )
+                        else if (filteredList.isEmpty)
                           SliverFillRemaining(
                             hasScrollBody: false,
                             child: _selectedCategorySlug != null
@@ -437,7 +475,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             height: AppTokens.space12,
                                           ),
                                           Text(
-                                            'No hay tickets en esta categoría',
+                                            l10n.homeCategoryEmptyTitle,
                                             style: AppTextStyles.baseSemiBold,
                                           ),
                                           const SizedBox(
@@ -449,7 +487,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 _selectedCategorySlug = null;
                                               });
                                             },
-                                            child: const Text('Ver todos los tickets'),
+                                            child: Text(
+                                              l10n.homeViewAllReceipts,
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -478,9 +518,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                   index: index + 1,
                                   child: ReceiptSummaryCard(
                                     merchantName: r.merchantName,
-                                    formattedDate: r.formattedDate,
+                                    formattedDate: r.formattedDateForLocale(
+                                      l10n.localeName,
+                                    ),
                                     categorySlug: r.categorySlug,
-                                    categoryName: r.categoryName,
+                                    categoryName: localizedCategoryLabel(
+                                      r.categorySlug,
+                                      l10n,
+                                    ),
                                     itemCount: r.items.length,
                                     paymentMethod: r.paymentMethod,
                                     formattedTotal: formatCents(
@@ -501,6 +546,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                       ],
+                    ),
                     ),
                   ),
                 ),
@@ -530,6 +576,7 @@ class _EmptyReceiptsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppTokens.space32),
@@ -542,10 +589,10 @@ class _EmptyReceiptsView extends StatelessWidget {
               color: AppColors.textMuted,
             ),
             const SizedBox(height: AppTokens.space16),
-            Text('Tu cesta está vacía', style: AppTextStyles.baseSemiBold),
+            Text(l10n.homeEmptyTitle, style: AppTextStyles.baseSemiBold),
             const SizedBox(height: AppTokens.space8),
             Text(
-              'Escanea tu primer ticket con el botón central para extraer tus compras con IA.',
+              l10n.homeEmptySubtitle,
               style: AppTextStyles.xs,
               textAlign: TextAlign.center,
             ),

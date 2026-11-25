@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:fpdart/fpdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../../domain/repositories/ticket_repository.dart';
 
@@ -11,11 +12,13 @@ import '../../domain/repositories/ticket_repository.dart';
 /// `useSeedData: false` in real app execution so the user starts with 0 hardcoded tickets).
 final class LocalMemoryTicketRepository implements TicketRepository {
   LocalMemoryTicketRepository({this.useSeedData = true}) {
+    final String initialLocale =
+        useSeedData ? 'es' : detectDeviceLocaleCode();
     _user = UserProfile(
       id: useSeedData ? 'usr-01' : '',
       email: useSeedData ? 'alex.rivera@ejemplo.es' : '',
       displayName: useSeedData ? 'Alex Rivera' : 'Mi Cuenta',
-      preferredLocale: 'es',
+      preferredLocale: initialLocale,
       defaultCurrency: 'EUR',
       planTier: 'free',
     );
@@ -24,10 +27,14 @@ final class LocalMemoryTicketRepository implements TicketRepository {
     }
   }
 
+  String get currentLocale => _user.preferredLocale;
+
   final bool useSeedData;
   static const String _kReceiptsPrefsKey = 'kesta_local_receipts_v1';
   static const String _kUserPrefsKey = 'kesta_local_user_v1';
   static const String _kBudgetsPrefsKey = 'kesta_local_budgets_v1';
+  static const String _kBudgetThresholdsPrefsKey =
+      'kesta_local_budget_thresholds_v1';
   static const String _kAlertsPrefsKey = 'kesta_local_alerts_v1';
   static const String _kOfflinePrefsKey = 'kesta_local_offline_v1';
 
@@ -42,11 +49,16 @@ final class LocalMemoryTicketRepository implements TicketRepository {
     _isOfflineSimulated = isOffline;
     await _persistToDisk();
   }
+
+  @override
+  Future<Either<Failure, void>> syncWithCloud() async =>
+      const Right<Failure, void>(null);
+
   final List<ReceiptEntity> _receipts = <ReceiptEntity>[];
   final Map<String, bool> _priceAlerts = <String, bool>{
     'ac. oliva suave 1l': true,
     'aguacate pieza': false,
-    'Decoración': false,
+    'decoración': false,
   };
   final Map<String, int> _budgetLimitsCents = <String, int>{
     'global': 45000, // 450,00 €
@@ -54,6 +66,7 @@ final class LocalMemoryTicketRepository implements TicketRepository {
     'shopping': 8000, // 80,00 €
     'restaurant': 11000, // 110,00 €
   };
+  final Map<String, int> _budgetThresholds = <String, int>{};
 
   String _userReceiptsPrefsKey(String userId) {
     if (userId.isEmpty) return _kReceiptsPrefsKey;
@@ -94,12 +107,20 @@ final class LocalMemoryTicketRepository implements TicketRepository {
           if (v is num) _budgetLimitsCents[k] = v.toInt();
         });
       }
+      final String? rawThresholds = prefs.getString(_kBudgetThresholdsPrefsKey);
+      if (rawThresholds != null && rawThresholds.isNotEmpty) {
+        final Map<String, dynamic> map =
+            jsonDecode(rawThresholds) as Map<String, dynamic>;
+        map.forEach((String k, dynamic v) {
+          if (v is num) _budgetThresholds[k] = v.toInt().clamp(1, 100);
+        });
+      }
       final String? rawAlerts = prefs.getString(_kAlertsPrefsKey);
       if (rawAlerts != null && rawAlerts.isNotEmpty) {
         final Map<String, dynamic> map =
             jsonDecode(rawAlerts) as Map<String, dynamic>;
         map.forEach((String k, dynamic v) {
-          if (v is bool) _priceAlerts[k] = v;
+          if (v is bool) _priceAlerts[normalizeProductName(k)] = v;
         });
       }
       _isOfflineSimulated = prefs.getBool(_kOfflinePrefsKey) ?? false;
@@ -121,6 +142,10 @@ final class LocalMemoryTicketRepository implements TicketRepository {
         ),
       );
       await prefs.setString(_kBudgetsPrefsKey, jsonEncode(_budgetLimitsCents));
+      await prefs.setString(
+        _kBudgetThresholdsPrefsKey,
+        jsonEncode(_budgetThresholds),
+      );
       await prefs.setString(_kAlertsPrefsKey, jsonEncode(_priceAlerts));
       await prefs.setBool(_kOfflinePrefsKey, _isOfflineSimulated);
     } catch (_) {}
@@ -535,7 +560,10 @@ final class LocalMemoryTicketRepository implements TicketRepository {
   }) async {
     if (email.trim().isEmpty && provider == 'email') {
       return const Left<Failure, UserProfile>(
-        ValidationFailure('Introduce un correo electrónico válido.'),
+        ValidationFailure(
+          'Introduce un correo electrónico válido.',
+          code: AppErrorCode.authInvalidEmail,
+        ),
       );
     }
     final String cleanEmail = email.trim().isEmpty
@@ -560,14 +588,127 @@ final class LocalMemoryTicketRepository implements TicketRepository {
   }
 
   @override
+  Future<Either<Failure, UserProfile>> completeAuthCallback({
+    required String accessToken,
+    String? refreshToken,
+  }) async {
+    if (accessToken.trim().isEmpty) {
+      return const Left<Failure, UserProfile>(
+        ValidationFailure(
+          'El enlace de confirmación no es válido o ha caducado.',
+          code: AppErrorCode.authGenericFailed,
+        ),
+      );
+    }
+    final UserProfile confirmed = UserProfile(
+      id: _user.id.isNotEmpty ? _user.id : 'usr-confirmed-01',
+      email: _user.email.isNotEmpty ? _user.email : 'usuario@kesta.app',
+      displayName:
+          _user.displayName.isNotEmpty ? _user.displayName : 'Usuario Kesta',
+      preferredLocale: _user.preferredLocale,
+      defaultCurrency: _user.defaultCurrency,
+      planTier: _user.planTier,
+    );
+    await saveUserSession(confirmed);
+    return Right<Failure, UserProfile>(_user);
+  }
+
+  @override
+  Future<Either<Failure, void>> resendConfirmationEmail(String email) async {
+    if (email.trim().isEmpty) {
+      return const Left<Failure, void>(
+        ValidationFailure(
+          'Introduce un correo electrónico válido.',
+          code: AppErrorCode.authInvalidEmail,
+        ),
+      );
+    }
+    return const Right<Failure, void>(null);
+  }
+
+  @override
+  Future<Either<Failure, void>> requestPasswordReset(String email) async {
+    if (email.trim().isEmpty || !email.contains('@')) {
+      return const Left<Failure, void>(
+        ValidationFailure(
+          'Introduce un correo electrónico válido.',
+          code: AppErrorCode.authInvalidEmail,
+        ),
+      );
+    }
+    return const Right<Failure, void>(null);
+  }
+
+  @override
+  Future<Either<Failure, UserProfile>> verifyEmailOtp({
+    required String email,
+    required String token,
+    required String type,
+  }) async {
+    final String cleanToken = token.trim();
+    if (cleanToken.length < 6) {
+      return const Left<Failure, UserProfile>(
+        ValidationFailure(
+          'El código de 6 dígitos no es válido o ha caducado.',
+          code: AppErrorCode.authInvalidOtp,
+        ),
+      );
+    }
+    final String cleanEmail = email.trim();
+    final UserProfile verified = UserProfile(
+      id: _user.id.isNotEmpty ? _user.id : 'usr-otp-01',
+      email: cleanEmail.isNotEmpty ? cleanEmail : 'usuario@kesta.app',
+      displayName: _user.displayName.isNotEmpty
+          ? _user.displayName
+          : (cleanEmail.contains('@')
+              ? cleanEmail.split('@').first
+              : 'Usuario Kesta'),
+      preferredLocale: _user.preferredLocale,
+      defaultCurrency: _user.defaultCurrency,
+      planTier: _user.planTier,
+    );
+    if (type == 'signup') {
+      await saveUserSession(verified);
+    }
+    return Right<Failure, UserProfile>(verified);
+  }
+
+  @override
+  Future<Either<Failure, UserProfile>> updatePassword({
+    required String newPassword,
+    String? recoveryAccessToken,
+    String? recoveryRefreshToken,
+  }) async {
+    if (newPassword.trim().length < 6) {
+      return const Left<Failure, UserProfile>(
+        ValidationFailure(
+          'La contraseña debe tener al menos 6 caracteres.',
+          code: AppErrorCode.authPasswordTooShort,
+        ),
+      );
+    }
+    final UserProfile updated = UserProfile(
+      id: _user.id.isNotEmpty ? _user.id : 'usr-recovered-01',
+      email: _user.email.isNotEmpty ? _user.email : 'usuario@kesta.app',
+      displayName:
+          _user.displayName.isNotEmpty ? _user.displayName : 'Usuario Kesta',
+      preferredLocale: _user.preferredLocale,
+      defaultCurrency: _user.defaultCurrency,
+      planTier: _user.planTier,
+    );
+    await saveUserSession(updated);
+    return Right<Failure, UserProfile>(_user);
+  }
+
+  @override
   Future<Either<Failure, void>> signOut() async {
     if (!useSeedData) {
       _receipts.clear();
-      _user = const UserProfile(
+      _user = UserProfile(
         id: '',
         email: '',
         displayName: '',
-        preferredLocale: 'es',
+        preferredLocale: _user.preferredLocale,
         defaultCurrency: 'EUR',
         planTier: 'free',
       );
@@ -607,14 +748,37 @@ final class LocalMemoryTicketRepository implements TicketRepository {
 
   @override
   Future<Either<Failure, void>> deleteAccountAndData() async {
+    final String userReceiptsKey = _userReceiptsPrefsKey(_user.id);
     _receipts.clear();
+    _budgetLimitsCents
+      ..clear()
+      ..addAll(<String, int>{
+        'global': 45000,
+        'supermarket': 26000,
+        'shopping': 8000,
+        'restaurant': 11000,
+      });
+    _budgetThresholds.clear();
+    _priceAlerts.clear();
+    _isOfflineSimulated = false;
+    _user = UserProfile(
+      id: '',
+      email: '',
+      displayName: '',
+      preferredLocale: useSeedData ? 'es' : detectDeviceLocaleCode(),
+      defaultCurrency: 'EUR',
+      planTier: 'free',
+    );
     if (!useSeedData) {
       try {
         final SharedPreferences prefs = await SharedPreferences.getInstance();
+        await prefs.remove(userReceiptsKey);
         await prefs.remove(_kReceiptsPrefsKey);
         await prefs.remove(_kUserPrefsKey);
         await prefs.remove(_kBudgetsPrefsKey);
+        await prefs.remove(_kBudgetThresholdsPrefsKey);
         await prefs.remove(_kAlertsPrefsKey);
+        await prefs.remove(_kOfflinePrefsKey);
       } catch (_) {}
     }
     return const Right<Failure, void>(null);
@@ -656,7 +820,10 @@ final class LocalMemoryTicketRepository implements TicketRepository {
       }
     }
     return const Left<Failure, ReceiptEntity>(
-      NotFoundFailure('No se encontró el ticket solicitado.'),
+      NotFoundFailure(
+        'No se encontró el ticket solicitado.',
+        code: AppErrorCode.receiptNotFound,
+      ),
     );
   }
 
@@ -670,7 +837,12 @@ final class LocalMemoryTicketRepository implements TicketRepository {
     String? localImagePath,
   }) async {
     if (isOfflineSimulated) {
-      return const Left<Failure, ReceiptEntity>(NetworkFailure());
+      return const Left<Failure, ReceiptEntity>(
+        NetworkFailure(
+          'Necesitas conexión a internet para procesar el ticket con IA.',
+          AppErrorCode.scanOffline,
+        ),
+      );
     }
 
     if (!useSeedData) {
@@ -757,18 +929,29 @@ final class LocalMemoryTicketRepository implements TicketRepository {
   Future<Either<Failure, ReceiptEntity>> saveVerifiedReceipt(
     ReceiptEntity draft,
   ) async {
+    if (draft.merchantName.trim().isEmpty) {
+      return const Left<Failure, ReceiptEntity>(
+        ValidationFailure(
+          'El nombre del comercio es obligatorio.',
+          code: AppErrorCode.merchantRequired,
+        ),
+      );
+    }
     if (draft.items.isEmpty) {
       return const Left<Failure, ReceiptEntity>(
-        ValidationFailure('El ticket debe incluir al menos un producto.'),
+        ValidationFailure(
+          'El ticket debe incluir al menos un producto.',
+          code: AppErrorCode.itemsRequired,
+        ),
       );
     }
     final int recalculatedTotal = draft.items.fold<int>(
       0,
       (int sum, ReceiptLineItem item) => sum + item.totalPriceCents,
     );
-    final int finalTotal =
-        recalculatedTotal != 0 ? recalculatedTotal : draft.totalCents;
+    final int finalTotal = recalculatedTotal < 0 ? 0 : recalculatedTotal;
     final ReceiptEntity saved = draft.copyWith(
+      merchantName: draft.merchantName.trim(),
       totalCents: finalTotal,
     );
     final int existingIdx = _receipts.indexWhere(
@@ -781,6 +964,40 @@ final class LocalMemoryTicketRepository implements TicketRepository {
     }
     await _persistToDisk();
     return Right<Failure, ReceiptEntity>(saved);
+  }
+
+  /// Replaces a local temporary receipt ID with the cloud UUID returned by Supabase
+  /// without duplicating the receipt in local cache.
+  Future<void> replaceReceiptId(String oldId, String newId) async {
+    if (oldId == newId || newId.isEmpty) return;
+    final int idx = _receipts.indexWhere((ReceiptEntity r) => r.id == oldId);
+    if (idx < 0) return;
+    final ReceiptEntity existing = _receipts[idx];
+    final ReceiptEntity replaced = ReceiptEntity(
+      id: newId,
+      merchantName: existing.merchantName,
+      categorySlug: existing.categorySlug,
+      categoryName: existing.categoryName,
+      purchaseDate: existing.purchaseDate,
+      totalCents: existing.totalCents,
+      currency: existing.currency,
+      items: existing.items,
+      taxBreakdown: existing.taxBreakdown,
+      isDeductible: existing.isDeductible,
+      paymentMethod: existing.paymentMethod,
+      imageLocalPath: existing.imageLocalPath,
+      imageStoragePath: existing.imageStoragePath,
+    );
+    _receipts.removeWhere((ReceiptEntity r) => r.id == newId);
+    final int replaceIdx = _receipts.indexWhere(
+      (ReceiptEntity r) => r.id == oldId,
+    );
+    if (replaceIdx >= 0) {
+      _receipts[replaceIdx] = replaced;
+    } else {
+      _receipts.insert(0, replaced);
+    }
+    await _persistToDisk();
   }
 
   @override
@@ -862,23 +1079,31 @@ final class LocalMemoryTicketRepository implements TicketRepository {
 
     final Map<String, int> storeCounts = <String, int>{};
     final Map<String, int> storeTotals = <String, int>{};
-    final Map<String, int> monthTotals = <String, int>{};
+    final Map<String, String> storeDisplayNames = <String, String>{};
+    final Map<int, int> monthTotalsByYm = <int, int>{};
+    final Map<int, String> monthLabelsByYm = <int, String>{};
     final Map<String, int> categoryTotals = <String, int>{};
 
     const List<String> monthNames = <String>[
       'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-      'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'
+      'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
     ];
 
     for (final ReceiptEntity r in source) {
-      storeCounts[r.merchantName] = (storeCounts[r.merchantName] ?? 0) + 1;
-      storeTotals[r.merchantName] =
-          (storeTotals[r.merchantName] ?? 0) + r.totalCents;
+      final String trimmedStore = r.merchantName.trim();
+      final String storeKey = trimmedStore.toLowerCase();
+      storeDisplayNames.putIfAbsent(storeKey, () => trimmedStore);
+      storeCounts[storeKey] = (storeCounts[storeKey] ?? 0) + 1;
+      storeTotals[storeKey] = (storeTotals[storeKey] ?? 0) + r.totalCents;
+
+      final int ymKey = r.purchaseDate.year * 100 + r.purchaseDate.month;
       final String mLabel =
           '${monthNames[r.purchaseDate.month - 1]} ${r.purchaseDate.year.toString().substring(2)}';
-      monthTotals[mLabel] = (monthTotals[mLabel] ?? 0) + r.totalCents;
-      categoryTotals[r.categoryName] =
-          (categoryTotals[r.categoryName] ?? 0) + r.totalCents;
+      monthLabelsByYm[ymKey] = mLabel;
+      monthTotalsByYm[ymKey] = (monthTotalsByYm[ymKey] ?? 0) + r.totalCents;
+
+      categoryTotals[r.categorySlug] =
+          (categoryTotals[r.categorySlug] ?? 0) + r.totalCents;
     }
 
     final MapEntry<String, int> topVisit = storeCounts.entries.reduce(
@@ -890,22 +1115,30 @@ final class LocalMemoryTicketRepository implements TicketRepository {
           a.value >= b.value ? a : b,
     );
 
-    final List<MonthlySpendPoint> monthly = monthTotals.entries
+    final List<int> sortedYmKeys = monthTotalsByYm.keys.toList()..sort();
+    final List<MonthlySpendPoint> monthly = sortedYmKeys
         .map(
-          (MapEntry<String, int> e) =>
-              MonthlySpendPoint(label: e.key, totalCents: e.value),
+          (int ym) => MonthlySpendPoint(
+            label: monthLabelsByYm[ym]!,
+            totalCents: monthTotalsByYm[ym]!,
+          ),
         )
         .toList();
 
     final List<CategorySpendPoint> byCategory = categoryTotals.entries
         .map(
           (MapEntry<String, int> e) => CategorySpendPoint(
-            categoryName: e.key,
+            categorySlug: e.key,
+            categoryName: categoryLabelForSlug(e.key),
             totalCents: e.value,
             shareRatio: total > 0 ? e.value / total : 0.0,
           ),
         )
-        .toList();
+        .toList()
+      ..sort(
+        (CategorySpendPoint a, CategorySpendPoint b) =>
+            b.totalCents.compareTo(a.totalCents),
+      );
 
     return Right<Failure, AnalyticsSummary>(
       AnalyticsSummary(
@@ -913,9 +1146,9 @@ final class LocalMemoryTicketRepository implements TicketRepository {
         ticketCount: count,
         totalSpentCents: total,
         averageTicketCents: avg,
-        mostVisitedStoreName: topVisit.key,
+        mostVisitedStoreName: storeDisplayNames[topVisit.key] ?? topVisit.key,
         mostVisitedStoreCount: topVisit.value,
-        mostExpensiveStoreName: topSpend.key,
+        mostExpensiveStoreName: storeDisplayNames[topSpend.key] ?? topSpend.key,
         mostExpensiveStoreCents: topSpend.value,
         monthlySeries: monthly,
         categorySeries: byCategory,
@@ -929,17 +1162,22 @@ final class LocalMemoryTicketRepository implements TicketRepository {
   Future<Either<Failure, ProductPriceHistory>> getProductPriceHistory(
     String normalizedName,
   ) async {
-    final String key = normalizedName.trim();
+    final String key = normalizeProductName(normalizedName);
     final List<StorePriceComparison> points = <StorePriceComparison>[];
 
     for (final ReceiptEntity r in _receipts) {
       for (final ReceiptLineItem item in r.items) {
-        if (item.normalizedName.toLowerCase() == key.toLowerCase() ||
-            item.rawName.toLowerCase() == key.toLowerCase()) {
+        if (normalizeProductName(item.normalizedName) == key ||
+            normalizeProductName(item.rawName) == key) {
+          final int refPrice = (item.weightKg > 0 && item.unitPriceCents == 0)
+              ? (item.pricePerKgCents > 0
+                    ? item.pricePerKgCents
+                    : item.totalPriceCents)
+              : item.unitPriceCents;
           points.add(
             StorePriceComparison(
               storeName: r.merchantName,
-              unitPriceCents: item.unitPriceCents,
+              unitPriceCents: refPrice,
               purchaseDate: r.purchaseDate,
             ),
           );
@@ -948,11 +1186,15 @@ final class LocalMemoryTicketRepository implements TicketRepository {
     }
 
     if (points.isEmpty) {
-      points.add(
-        StorePriceComparison(
-          storeName: 'Sin compras previas',
-          unitPriceCents: 0,
-          purchaseDate: DateTime.now(),
+      return Right<Failure, ProductPriceHistory>(
+        ProductPriceHistory(
+          normalizedName: key,
+          canonicalTitle: key.toUpperCase(),
+          lowestPriceCents: 0,
+          highestPriceCents: 0,
+          lastPriceCents: 0,
+          alertEnabled: _priceAlerts[key] ?? false,
+          observations: const <StorePriceComparison>[],
         ),
       );
     }
@@ -984,21 +1226,55 @@ final class LocalMemoryTicketRepository implements TicketRepository {
   Future<Either<Failure, ProductPriceHistory>> togglePriceAlert(
     String normalizedName,
   ) async {
-    final bool current = _priceAlerts[normalizedName] ?? false;
-    _priceAlerts[normalizedName] = !current;
+    final String key = normalizeProductName(normalizedName);
+    final bool current = _priceAlerts[key] ?? false;
+    _priceAlerts[key] = !current;
     await _persistToDisk();
-    return getProductPriceHistory(normalizedName);
+    return getProductPriceHistory(key);
   }
 
   @override
   Future<Either<Failure, List<BudgetEntity>>> getBudgets() async {
-    final int totalSpent = _receipts.fold<int>(
+    final DateTime now = DateTime.now();
+    int targetYear = now.year;
+    int targetMonth = now.month;
+
+    if (useSeedData && _receipts.isNotEmpty) {
+      final bool hasThisMonth = _receipts.any(
+        (ReceiptEntity r) =>
+            r.purchaseDate.year == now.year &&
+            r.purchaseDate.month == now.month,
+      );
+      if (!hasThisMonth) {
+        final List<DateTime> months = _receipts
+            .map(
+              (ReceiptEntity r) =>
+                  DateTime(r.purchaseDate.year, r.purchaseDate.month),
+            )
+            .toList()
+          ..sort((DateTime a, DateTime b) => b.compareTo(a));
+        targetYear = months.first.year;
+        targetMonth = months.first.month;
+      }
+    }
+
+    final List<ReceiptEntity> monthlyReceipts = _receipts
+        .where(
+          (ReceiptEntity r) =>
+              r.purchaseDate.year == targetYear &&
+              r.purchaseDate.month == targetMonth,
+        )
+        .toList();
+
+    final int totalSpent = monthlyReceipts.fold<int>(
       0,
       (int s, ReceiptEntity r) => s + r.totalCents,
     );
-    int spentForSlug(String slug) => _receipts
+    int spentForSlug(String slug) => monthlyReceipts
         .where((ReceiptEntity r) => r.categorySlug == slug)
         .fold<int>(0, (int s, ReceiptEntity r) => s + r.totalCents);
+
+    int thresholdFor(String slug) => _budgetThresholds[slug] ?? 80;
 
     return Right<Failure, List<BudgetEntity>>(<BudgetEntity>[
       BudgetEntity(
@@ -1007,7 +1283,7 @@ final class LocalMemoryTicketRepository implements TicketRepository {
         categoryLabel: 'Presupuesto Mensual Global',
         monthlyLimitCents: _budgetLimitsCents['global'] ?? 45000,
         currentSpentCents: totalSpent,
-        alertThresholdPercent: 80,
+        alertThresholdPercent: thresholdFor('global'),
       ),
       BudgetEntity(
         id: 'bdg-super',
@@ -1015,15 +1291,7 @@ final class LocalMemoryTicketRepository implements TicketRepository {
         categoryLabel: 'Supermercado',
         monthlyLimitCents: _budgetLimitsCents['supermarket'] ?? 26000,
         currentSpentCents: spentForSlug('supermarket'),
-        alertThresholdPercent: 80,
-      ),
-      BudgetEntity(
-        id: 'bdg-shop',
-        categorySlug: 'shopping',
-        categoryLabel: 'Compras y Hogar',
-        monthlyLimitCents: _budgetLimitsCents['shopping'] ?? 8000,
-        currentSpentCents: spentForSlug('shopping'),
-        alertThresholdPercent: 80,
+        alertThresholdPercent: thresholdFor('supermarket'),
       ),
       BudgetEntity(
         id: 'bdg-rest',
@@ -1031,7 +1299,31 @@ final class LocalMemoryTicketRepository implements TicketRepository {
         categoryLabel: 'Restaurantes y Cafés',
         monthlyLimitCents: _budgetLimitsCents['restaurant'] ?? 11000,
         currentSpentCents: spentForSlug('restaurant'),
-        alertThresholdPercent: 80,
+        alertThresholdPercent: thresholdFor('restaurant'),
+      ),
+      BudgetEntity(
+        id: 'bdg-shop',
+        categorySlug: 'shopping',
+        categoryLabel: 'Compras y Hogar',
+        monthlyLimitCents: _budgetLimitsCents['shopping'] ?? 8000,
+        currentSpentCents: spentForSlug('shopping'),
+        alertThresholdPercent: thresholdFor('shopping'),
+      ),
+      BudgetEntity(
+        id: 'bdg-fuel',
+        categorySlug: 'fuel',
+        categoryLabel: 'Gasolinera y Transporte',
+        monthlyLimitCents: _budgetLimitsCents['fuel'] ?? 10000,
+        currentSpentCents: spentForSlug('fuel'),
+        alertThresholdPercent: thresholdFor('fuel'),
+      ),
+      BudgetEntity(
+        id: 'bdg-services',
+        categorySlug: 'services',
+        categoryLabel: 'Servicios y Facturas',
+        monthlyLimitCents: _budgetLimitsCents['services'] ?? 12000,
+        currentSpentCents: spentForSlug('services'),
+        alertThresholdPercent: thresholdFor('services'),
       ),
       BudgetEntity(
         id: 'bdg-health',
@@ -1039,23 +1331,7 @@ final class LocalMemoryTicketRepository implements TicketRepository {
         categoryLabel: 'Salud y Farmacia',
         monthlyLimitCents: _budgetLimitsCents['health'] ?? 15000,
         currentSpentCents: spentForSlug('health'),
-        alertThresholdPercent: 80,
-      ),
-      BudgetEntity(
-        id: 'bdg-trans',
-        categorySlug: 'transport',
-        categoryLabel: 'Transporte y Movilidad',
-        monthlyLimitCents: _budgetLimitsCents['transport'] ?? 10000,
-        currentSpentCents: spentForSlug('transport'),
-        alertThresholdPercent: 80,
-      ),
-      BudgetEntity(
-        id: 'bdg-ent',
-        categorySlug: 'entertainment',
-        categoryLabel: 'Ocio y Entretenimiento',
-        monthlyLimitCents: _budgetLimitsCents['entertainment'] ?? 8000,
-        currentSpentCents: spentForSlug('entertainment'),
-        alertThresholdPercent: 80,
+        alertThresholdPercent: thresholdFor('health'),
       ),
     ]);
   }
@@ -1068,12 +1344,26 @@ final class LocalMemoryTicketRepository implements TicketRepository {
   }) async {
     if (monthlyLimitCents <= 0) {
       return const Left<Failure, List<BudgetEntity>>(
-        ValidationFailure('El límite mensual debe ser mayor que 0 €.'),
+        ValidationFailure(
+          'El límite mensual debe ser mayor que 0 €.',
+          code: AppErrorCode.budgetLimitInvalid,
+        ),
       );
     }
     _budgetLimitsCents[categorySlug] = monthlyLimitCents;
+    _budgetThresholds[categorySlug] = alertThresholdPercent.clamp(1, 100);
     await _persistToDisk();
     return getBudgets();
+  }
+
+  String _escapeCsvField(String v) {
+    String sanitized = v.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
+    if (sanitized.isNotEmpty &&
+        const <String>['=', '+', '-', '@'].contains(sanitized[0])) {
+      sanitized = "'$sanitized";
+    }
+    final String escaped = sanitized.replaceAll('"', '""');
+    return '"$escaped"';
   }
 
   @override
@@ -1082,7 +1372,7 @@ final class LocalMemoryTicketRepository implements TicketRepository {
     bool deductibleOnly = false,
   }) async {
     final StringBuffer buffer = StringBuffer(
-      '\uFEFFFecha,Comercio,Categoria,Deducible,Base_EUR,IVA_EUR,Total_EUR\n',
+      '\uFEFFFecha,Comercio,Categoria,Divisa,Deducible,Base_EUR,IVA_EUR,Total_EUR\n',
     );
     for (final ReceiptEntity r in _receipts) {
       if (categorySlug != null && r.categorySlug != categorySlug) {
@@ -1095,9 +1385,12 @@ final class LocalMemoryTicketRepository implements TicketRepository {
         0,
         (int sum, TaxBreakdownLine t) => sum + t.vatCents,
       );
-      final int netCents = r.totalCents - vatCents;
+      final int maxNet = r.totalCents > 0 ? r.totalCents : 0;
+      final int netCents = (r.totalCents - vatCents).clamp(0, maxNet);
       buffer.writeln(
-        '${r.slashDate},"${r.merchantName}","${r.categoryName}",'
+        '${r.slashDate},${_escapeCsvField(r.merchantName)},'
+        '${_escapeCsvField(r.categoryName)},'
+        '${_escapeCsvField(r.currency)},'
         '${r.isDeductible ? "SI" : "NO"},'
         '${(netCents / 100).toStringAsFixed(2)},'
         '${(vatCents / 100).toStringAsFixed(2)},'

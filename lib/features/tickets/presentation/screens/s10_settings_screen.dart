@@ -4,12 +4,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import '../../../../core/localization/app_strings.dart';
+import '../../../../core/localization/error_localizer.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
 import '../../../../core/widgets/theme_transition_host.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../bloc/tickets_cubit.dart';
 import '../widgets/settings_help_modals.dart';
 
@@ -24,12 +26,29 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _deductibleOnly = false;
 
-  Future<void> _exportAndShareCsv(BuildContext context, String locale) async {
+  Future<void> _exportAndShareCsv(BuildContext context) async {
     final TicketsCubit cubit = context.read<TicketsCubit>();
+    final AppLocalizations l10n = context.l10n;
     final String? csv = await cubit.generateCsvExport(
       deductibleOnly: _deductibleOnly,
     );
-    if (!context.mounted || csv == null) return;
+    if (!context.mounted) return;
+    if (csv == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.danger,
+          content: Text(
+            localizedFailureMessage(
+              cubit.state.failure,
+              l10n,
+              fallback: cubit.state.errorMessage ?? l10n.settingsCsvExportError,
+            ),
+            style: AppTextStyles.smMedium.copyWith(color: AppColors.onAccent),
+          ),
+        ),
+      );
+      return;
+    }
 
     bool sharedNatively = false;
     try {
@@ -39,7 +58,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: <XFile>[XFile(file.path, mimeType: 'text/csv')],
-          subject: 'Libro de Gastos e IVA — Kesta',
+          subject: '${l10n.settingsAccountingExportTitle} — ${l10n.appTitle}',
         ),
       );
       sharedNatively = true;
@@ -48,53 +67,99 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!sharedNatively && context.mounted) {
       await showDialog<void>(
         context: context,
-        builder: (BuildContext ctx) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: Text(
-            AppStrings.csvReadyTitle(locale),
-            style: AppTextStyles.baseSemiBold,
-          ),
-          content: SingleChildScrollView(
-            child: SelectableText(csv, style: AppTextStyles.xs),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text(AppStrings.close(locale)),
+        builder: (BuildContext ctx) {
+          final AppLocalizations dialogL10n = ctx.l10n;
+          return AlertDialog(
+            backgroundColor: AppColors.surface,
+            title: Text(
+              dialogL10n.settingsCsvReadyTitle,
+              style: AppTextStyles.baseSemiBold,
             ),
-          ],
-        ),
+            content: SingleChildScrollView(
+              child: SelectableText(csv, style: AppTextStyles.xs),
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(dialogL10n.actionClose),
+              ),
+            ],
+          );
+        },
       );
     }
   }
 
-  Future<void> _confirmAccountDeletion(BuildContext context, String locale) async {
+  Future<void> _confirmSignOut(BuildContext context) async {
     final bool? confirmed = await showDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text(
-          AppStrings.deleteAccountDialogTitle(locale),
-          style: AppTextStyles.baseSemiBold,
-        ),
-        content: Text(
-          AppStrings.deleteAccountDialogDesc(locale),
-          style: AppTextStyles.sm,
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(AppStrings.cancel(locale)),
+      builder: (BuildContext ctx) {
+        final AppLocalizations l10n = ctx.l10n;
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          shape: const RoundedRectangleBorder(borderRadius: AppTokens.borderLg),
+          title: Text(
+            l10n.settingsSignOutConfirmTitle,
+            style: AppTextStyles.baseSemiBold,
           ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              AppStrings.deleteAccountConfirm(locale),
-              style: AppTextStyles.smMedium.copyWith(color: AppColors.danger),
+          content: Text(
+            l10n.settingsSignOutConfirmDesc,
+            style: AppTextStyles.sm,
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l10n.actionCancel),
             ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(
+                l10n.settingsSignOut,
+                style: AppTextStyles.smMedium.copyWith(color: AppColors.danger),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed == true && context.mounted) {
+      await context.read<TicketsCubit>().signOut();
+      if (context.mounted) {
+        context.go('/auth');
+      }
+    }
+  }
+
+  Future<void> _confirmAccountDeletion(BuildContext context) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) {
+        final AppLocalizations l10n = ctx.l10n;
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: Text(
+            l10n.settingsDeleteAccountDialogTitle,
+            style: AppTextStyles.baseSemiBold,
           ),
-        ],
-      ),
+          content: Text(
+            l10n.settingsDeleteAccountDialogDesc,
+            style: AppTextStyles.sm,
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l10n.actionCancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(
+                l10n.settingsDeleteAccountConfirm,
+                style: AppTextStyles.smMedium.copyWith(color: AppColors.danger),
+              ),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed == true && context.mounted) {
       await context.read<TicketsCubit>().deleteAccount();
@@ -107,57 +172,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _showRatingDialog(BuildContext context) {
     showDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text('Valorar Kesta', style: AppTextStyles.baseSemiBold),
-        content: Text(
-          '¡Gracias por confiar en Kesta! Tu reseña nos ayuda a seguir evolucionando el motor de lectura de tickets.',
-          style: AppTextStyles.sm,
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Cerrar', style: AppTextStyles.sm),
+      builder: (BuildContext ctx) {
+        final AppLocalizations l10n = ctx.l10n;
+        return AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: Text(
+            l10n.settingsRateDialogTitle,
+            style: AppTextStyles.baseSemiBold,
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accent,
-              foregroundColor: AppColors.onAccent,
+          content: Text(
+            l10n.settingsRateDialogDesc,
+            style: AppTextStyles.sm,
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(l10n.actionClose, style: AppTextStyles.sm),
             ),
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  backgroundColor: AppColors.accent,
-                  content: Text(
-                    '¡Muchas gracias por tu valoración 5 estrellas!',
-                    style: AppTextStyles.smMedium,
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.onAccent,
+              ),
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    backgroundColor: AppColors.accent,
+                    content: Text(
+                      l10n.settingsRateThanks,
+                      style: AppTextStyles.smMedium.copyWith(
+                        color: AppColors.onAccent,
+                      ),
+                    ),
                   ),
-                ),
-              );
-            },
-            child: const Text('Valorar con 5 ★'),
-          ),
-        ],
-      ),
+                );
+              },
+              child: Text(l10n.settingsRateAppTitle),
+            ),
+          ],
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
     ThemeTransitionHost.watch(context);
+    final AppLocalizations l10n = context.l10n;
+    final bool isEn = l10n.localeName.toLowerCase().startsWith('en');
     return BlocBuilder<TicketsCubit, TicketsState>(
       builder: (BuildContext context, TicketsState state) {
-        final String locale = state.user.preferredLocale;
         return Scaffold(
           backgroundColor: AppColors.bg,
           appBar: AppBar(
             leading: IconButton(
-              tooltip: AppStrings.back(locale),
+              tooltip: l10n.actionBack,
               icon: Icon(Icons.arrow_back_rounded, color: AppColors.accentText),
-              onPressed: () => context.pop(),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/');
+                }
+              },
             ),
-            title: Text(AppStrings.settingsTitle(locale)),
+            title: Text(l10n.settingsTitle),
           ),
           body: Center(
             child: ConstrainedBox(
@@ -194,14 +274,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               Text(
                                 state.user.displayName.isNotEmpty
                                     ? state.user.displayName
-                                    : (AppStrings.isEnglish(locale) ? 'My Account' : 'Mi Cuenta'),
+                                    : (isEn ? 'My Account' : 'Mi Cuenta'),
                                 style: AppTextStyles.baseSemiBold,
                               ),
                               const SizedBox(height: AppTokens.space4),
                               Text(
                                 state.user.email.isNotEmpty
                                     ? state.user.email
-                                    : (AppStrings.isEnglish(locale) ? 'No account connected' : 'Sin cuenta conectada'),
+                                    : (isEn
+                                        ? 'No account connected'
+                                        : 'Sin cuenta conectada'),
                                 style: AppTextStyles.xs,
                               ),
                             ],
@@ -229,7 +311,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           runSpacing: AppTokens.space8,
                           children: <Widget>[
                             Text(
-                              AppStrings.aiScannerTitle(locale),
+                              l10n.settingsAiScannerTitle,
                               style: AppTextStyles.baseSemiBold,
                             ),
                             Container(
@@ -245,7 +327,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ),
                               child: Text(
-                                AppStrings.freemiumBadge(locale),
+                                l10n.settingsFreemiumBadge,
                                 style: AppTextStyles.xs.copyWith(
                                   color: AppColors.accentText,
                                   fontWeight: FontWeight.bold,
@@ -257,7 +339,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         const SizedBox(height: AppTokens.space8),
                         Text(
-                          AppStrings.aiScannerDesc(locale),
+                          l10n.settingsAiScannerDesc,
                           style: AppTextStyles.xs,
                         ),
                         const SizedBox(height: AppTokens.space16),
@@ -281,12 +363,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
                                     Text(
-                                      AppStrings.unlimitedScannerTitle(locale),
+                                      l10n.settingsUnlimitedScannerTitle,
                                       style: AppTextStyles.smMedium,
                                     ),
                                     const SizedBox(height: AppTokens.space4),
                                     Text(
-                                      AppStrings.unlimitedScannerDesc(locale),
+                                      l10n.settingsUnlimitedScannerDesc,
                                       style: AppTextStyles.xs.copyWith(
                                         color: AppColors.textMuted,
                                       ),
@@ -302,7 +384,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: AppTokens.space20),
 
-                  // Preferencias y Red
+                  // Preferencias
                   Material(
                     color: AppColors.surface,
                     borderRadius: AppTokens.borderLg,
@@ -312,7 +394,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          AppStrings.preferencesTitle(locale),
+                          l10n.settingsPreferencesTitle,
                           style: AppTextStyles.baseSemiBold,
                         ),
                         const SizedBox(height: AppTokens.space16),
@@ -324,7 +406,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Row(
                               children: <Widget>[
                                 Text(
-                                  AppStrings.themeLabel(locale),
+                                  l10n.settingsThemeLabel,
                                   style: AppTextStyles.sm,
                                 ),
                                 const SizedBox(width: AppTokens.space8),
@@ -372,15 +454,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 segments: <ButtonSegment<String>>[
                                   ButtonSegment<String>(
                                     value: 'dark',
-                                    label: Text(AppStrings.themeDark(locale)),
+                                    label: Text(l10n.settingsThemeDark),
                                   ),
                                   ButtonSegment<String>(
                                     value: 'light',
-                                    label: Text(AppStrings.themeLight(locale)),
+                                    label: Text(l10n.settingsThemeLight),
                                   ),
                                   ButtonSegment<String>(
                                     value: 'system',
-                                    label: Text(AppStrings.themeSystem(locale)),
+                                    label: Text(l10n.settingsThemeSystem),
                                   ),
                                 ],
                                 selected: <String>{state.user.themePreference},
@@ -423,7 +505,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              AppStrings.languageLabel(locale),
+                              l10n.settingsLanguageLabel,
                               style: AppTextStyles.sm,
                             ),
                             const SizedBox(height: AppTokens.space8),
@@ -458,7 +540,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              AppStrings.currencyLabel(locale),
+                              l10n.settingsCurrencyLabel,
                               style: AppTextStyles.sm,
                             ),
                             const SizedBox(height: AppTokens.space8),
@@ -487,28 +569,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ],
                         ),
-                        Divider(
-                          height: AppTokens.space20,
-                          color: AppColors.border,
-                        ),
-
-                        // Switch de Modo Offline
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          activeThumbColor: AppColors.accentText,
-                          title: Text(
-                            AppStrings.offlineModeTitle(locale),
-                            style: AppTextStyles.sm,
-                          ),
-                          subtitle: Text(
-                            AppStrings.offlineModeDesc(locale),
-                            style: AppTextStyles.xs,
-                          ),
-                          value: state.isOfflineSimulated,
-                          onChanged: (bool val) {
-                            context.read<TicketsCubit>().toggleOfflineMode(val);
-                          },
-                        ),
                       ],
                     ),
                     ),
@@ -525,7 +585,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          AppStrings.helpAndLegalTitle(locale),
+                          l10n.settingsHelpAndLegalTitle,
                           style: AppTextStyles.baseSemiBold,
                         ),
                         const SizedBox(height: AppTokens.space8),
@@ -547,11 +607,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           title: Text(
-                            AppStrings.tutorialTitle(locale),
+                            l10n.settingsTutorialTitle,
                             style: AppTextStyles.smMedium,
                           ),
                           subtitle: Text(
-                            AppStrings.tutorialSubtitle(locale),
+                            l10n.settingsTutorialSubtitle,
                             style: AppTextStyles.xs,
                           ),
                           trailing: Icon(
@@ -559,7 +619,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             color: AppColors.textMuted,
                             size: 20,
                           ),
-                          onTap: () => showTutorialDialog(context),
+                          onTap: () =>
+                              context.push('/onboarding?fromSettings=true'),
                         ),
                         Divider(height: 1, color: AppColors.border),
 
@@ -580,11 +641,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           title: Text(
-                            AppStrings.privacyTitle(locale),
+                            l10n.settingsPrivacyTitle,
                             style: AppTextStyles.smMedium,
                           ),
                           subtitle: Text(
-                            AppStrings.privacySubtitle(locale),
+                            l10n.settingsPrivacySubtitle,
                             style: AppTextStyles.xs,
                           ),
                           trailing: Icon(
@@ -613,11 +674,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           title: Text(
-                            AppStrings.eulaTitle(locale),
+                            l10n.settingsEulaTitle,
                             style: AppTextStyles.smMedium,
                           ),
                           subtitle: Text(
-                            AppStrings.eulaSubtitle(locale),
+                            l10n.settingsEulaSubtitle,
                             style: AppTextStyles.xs,
                           ),
                           trailing: Icon(
@@ -646,11 +707,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           title: Text(
-                            AppStrings.contactTitle(locale),
+                            l10n.settingsContactTitle,
                             style: AppTextStyles.smMedium,
                           ),
                           subtitle: Text(
-                            AppStrings.contactSubtitle(locale),
+                            l10n.settingsContactSubtitle,
                             style: AppTextStyles.xs,
                           ),
                           trailing: Icon(
@@ -679,7 +740,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           title: Text(
-                            AppStrings.rateAppTitle(locale),
+                            l10n.settingsRateAppTitle,
                             style: AppTextStyles.smMedium,
                           ),
                           trailing: Icon(
@@ -705,19 +766,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          AppStrings.accountingExportTitle(locale),
+                          l10n.settingsAccountingExportTitle,
                           style: AppTextStyles.baseSemiBold,
                         ),
                         const SizedBox(height: AppTokens.space8),
                         Text(
-                          AppStrings.accountingExportDesc(locale),
+                          l10n.settingsAccountingExportDesc,
                           style: AppTextStyles.xs,
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           activeThumbColor: AppColors.accentText,
                           title: Text(
-                            AppStrings.deductibleOnlyLabel(locale),
+                            l10n.settingsDeductibleOnlyLabel,
                             style: AppTextStyles.sm,
                           ),
                           value: _deductibleOnly,
@@ -727,9 +788,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         const SizedBox(height: AppTokens.space8),
                         PrimaryGradientButton(
-                          label: AppStrings.downloadCsvButton(locale),
+                          label: l10n.settingsDownloadCsvButton,
                           icon: Icons.download_rounded,
-                          onPressed: () => _exportAndShareCsv(context, locale),
+                          onPressed: () => _exportAndShareCsv(context),
                         ),
                       ],
                     ),
@@ -740,28 +801,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   // Versión de la app
                   Center(
                     child: Text(
-                      AppStrings.appVersionLabel(locale),
+                      'v1.0.0 (Build 12)',
                       style: AppTextStyles.xs.copyWith(color: AppColors.textMuted),
                     ),
                   ),
                   const SizedBox(height: AppTokens.space16),
 
                   SecondaryActionButton(
-                    label: AppStrings.signOut(locale),
+                    label: l10n.settingsSignOut,
                     icon: Icons.logout_rounded,
-                    onPressed: () async {
-                      await context.read<TicketsCubit>().signOut();
-                      if (context.mounted) {
-                        context.go('/auth');
-                      }
-                    },
+                    onPressed: () => _confirmSignOut(context),
                   ),
                   const SizedBox(height: AppTokens.space12),
                   SecondaryActionButton(
-                    label: AppStrings.deleteAccountTitle(locale),
+                    label: l10n.settingsDeleteAccountTitle,
                     icon: Icons.delete_forever_rounded,
                     isDestructive: true,
-                    onPressed: () => _confirmAccountDeletion(context, locale),
+                    onPressed: () => _confirmAccountDeletion(context),
                   ),
                 ],
               ),

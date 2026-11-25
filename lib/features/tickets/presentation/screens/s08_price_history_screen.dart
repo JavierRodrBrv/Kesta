@@ -1,35 +1,128 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/localization/error_localizer.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/theme_transition_host.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../bloc/tickets_cubit.dart';
 
 /// S08 — Historial y Comparador de Precios por Producto
-class PriceHistoryScreen extends StatelessWidget {
+class PriceHistoryScreen extends StatefulWidget {
   const PriceHistoryScreen({required this.normalizedName, super.key});
 
   final String normalizedName;
 
   @override
+  State<PriceHistoryScreen> createState() => _PriceHistoryScreenState();
+}
+
+class _PriceHistoryScreenState extends State<PriceHistoryScreen> {
+  bool _isLoading = false;
+  bool _loadAttempted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ensureLoaded();
+  }
+
+  Future<void> _ensureLoaded() async {
+    final String name = normalizeProductName(widget.normalizedName);
+    if (name.isEmpty) {
+      _loadAttempted = true;
+      return;
+    }
+    final TicketsCubit cubit = context.read<TicketsCubit>();
+    final ProductPriceHistory? existing = cubit.state.activePriceHistory;
+    if (existing != null &&
+        normalizeProductName(existing.normalizedName) == name) {
+      _loadAttempted = true;
+      return;
+    }
+    setState(() => _isLoading = true);
+    await cubit.loadProductPriceHistory(name);
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _loadAttempted = true;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ThemeTransitionHost.watch(context);
+    final AppLocalizations l10n = context.l10n;
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Volver',
+          tooltip: l10n.actionBack,
           icon: Icon(Icons.arrow_back_rounded, color: AppColors.accentText),
-          onPressed: () => context.pop(),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/');
+            }
+          },
         ),
-        title: const Text('Comparador de Precios'),
+        title: Text(l10n.priceHistoryTitle),
       ),
       body: BlocBuilder<TicketsCubit, TicketsState>(
         builder: (BuildContext context, TicketsState state) {
+          final String currency = state.user.defaultCurrency;
           final ProductPriceHistory? history = state.activePriceHistory;
-          if (history == null) {
-            return const Center(child: CircularProgressIndicator());
+          final String targetKey = normalizeProductName(widget.normalizedName);
+          final bool matchesTarget = history != null &&
+              (targetKey.isEmpty ||
+                  normalizeProductName(history.normalizedName) == targetKey);
+
+          if (_isLoading && !matchesTarget) {
+            return Center(
+              child: CircularProgressIndicator(color: AppColors.accentText),
+            );
+          }
+
+          if (!matchesTarget ||
+              history.observations.isEmpty && _loadAttempted && state.errorMessage != null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppTokens.space24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      Icons.price_change_outlined,
+                      size: 48,
+                      color: AppColors.textMuted,
+                    ),
+                    const SizedBox(height: AppTokens.space12),
+                    Text(
+                      localizedFailureMessage(
+                        state.failure,
+                        l10n,
+                        fallback: state.errorMessage ?? l10n.priceHistoryEmpty,
+                      ),
+                      style: AppTextStyles.sm,
+                      textAlign: TextAlign.center,
+                    ),
+                    if (widget.normalizedName.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: AppTokens.space16),
+                      TextButton.icon(
+                        onPressed: _ensureLoaded,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: Text(l10n.actionRetry),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
           }
 
           return Center(
@@ -56,25 +149,30 @@ class PriceHistoryScreen extends StatelessWidget {
                               children: <Widget>[
                                 Expanded(
                                   child: _PriceMetricColumn(
-                                    label: 'Mínimo',
+                                    label: l10n.priceHistoryMin,
                                     value: formatCents(
                                       history.lowestPriceCents,
+                                      currency: currency,
                                     ),
                                     valueColor: AppColors.success,
                                   ),
                                 ),
                                 Expanded(
                                   child: _PriceMetricColumn(
-                                    label: 'Último',
-                                    value: formatCents(history.lastPriceCents),
+                                    label: l10n.priceHistoryLast,
+                                    value: formatCents(
+                                      history.lastPriceCents,
+                                      currency: currency,
+                                    ),
                                     valueColor: AppColors.accentText,
                                   ),
                                 ),
                                 Expanded(
                                   child: _PriceMetricColumn(
-                                    label: 'Máximo',
+                                    label: l10n.priceHistoryMax,
                                     value: formatCents(
                                       history.highestPriceCents,
+                                      currency: currency,
                                     ),
                                     valueColor: AppColors.warning,
                                   ),
@@ -89,11 +187,11 @@ class PriceHistoryScreen extends StatelessWidget {
                               contentPadding: EdgeInsets.zero,
                               activeThumbColor: AppColors.accentText,
                               title: Text(
-                                'Aviso de bajada de precio',
+                                l10n.priceHistoryAlertTitle,
                                 style: AppTextStyles.smMedium,
                               ),
                               subtitle: Text(
-                                'Notificar cuando cueste menos en cualquier tienda',
+                                l10n.priceHistoryAlertSubtitle,
                                 style: AppTextStyles.xs,
                               ),
                               value: history.alertEnabled,
@@ -115,7 +213,7 @@ class PriceHistoryScreen extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: AppTokens.space20),
                     sliver: SliverToBoxAdapter(
                       child: Text(
-                        'Registro por establecimiento',
+                        l10n.priceHistoryByStoreHeader,
                         style: AppTextStyles.baseSemiBold,
                       ),
                     ),
@@ -176,14 +274,17 @@ class PriceHistoryScreen extends StatelessWidget {
                                         borderRadius: AppTokens.borderPill,
                                       ),
                                       child: Text(
-                                        'Min',
+                                        l10n.priceHistoryMin,
                                         style: AppTextStyles.xs.copyWith(
                                           color: AppColors.success,
                                         ),
                                       ),
                                     ),
                                   Text(
-                                    formatCents(obs.unitPriceCents),
+                                    formatCents(
+                                      obs.unitPriceCents,
+                                      currency: currency,
+                                    ),
                                     style: AppTextStyles.amountAccent,
                                   ),
                                 ],

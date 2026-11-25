@@ -2,10 +2,13 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
+import '../../../../core/widgets/theme_transition_host.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../bloc/tickets_cubit.dart';
 
@@ -22,24 +25,25 @@ class TicketDetailsScreen extends StatelessWidget {
     BuildContext context,
     ReceiptEntity receipt,
   ) async {
+    final AppLocalizations l10n = context.l10n;
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: Text('Eliminar ticket', style: AppTextStyles.baseSemiBold),
+        title: Text(l10n.homeDeleteTicketTitle, style: AppTextStyles.baseSemiBold),
         content: Text(
-          '¿Seguro que deseas borrar el ticket de ${receipt.merchantName}?',
+          l10n.homeDeleteTicketConfirm(receipt.merchantName),
           style: AppTextStyles.sm,
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
+            child: Text(l10n.actionCancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
-              'Eliminar',
+              l10n.actionDelete,
               style: AppTextStyles.smMedium.copyWith(color: AppColors.danger),
             ),
           ),
@@ -55,81 +59,23 @@ class TicketDetailsScreen extends StatelessWidget {
   }
 
   void _showZoomableReceipt(BuildContext context, ReceiptEntity receipt) {
+    final AppLocalizations l10n = context.l10n;
     showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.92),
       builder: (BuildContext ctx) {
-        final TransformationController transformController =
-            TransformationController();
-        return Dialog.fullscreen(
-          backgroundColor: Colors.transparent,
-          child: Stack(
-            children: <Widget>[
-              Positioned.fill(
-                child: InteractiveViewer(
-                  transformationController: transformController,
-                  minScale: 1.0,
-                  maxScale: 6.0,
-                  boundaryMargin: const EdgeInsets.all(AppTokens.space24),
-                  child: Center(
-                    child: _buildReceiptImage(receipt, fit: BoxFit.contain),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 40,
-                right: 20,
-                child: IconButton(
-                  tooltip: 'Cerrar visor',
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.black54,
-                  ),
-                  icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
-                  onPressed: () => Navigator.of(ctx).pop(),
-                ),
-              ),
-              Positioned(
-                bottom: 30,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.space16,
-                      vertical: AppTokens.space8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black87,
-                      borderRadius: AppTokens.borderPill,
-                      border: Border.all(color: Colors.white24),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        const Icon(Icons.pinch_rounded, color: Colors.white70, size: 18),
-                        const SizedBox(width: AppTokens.space8),
-                        Text(
-                          'Pellizca para hacer zoom en el ticket',
-                          style: AppTextStyles.xs,
-                        ),
-                        const SizedBox(width: AppTokens.space12),
-                        TextButton(
-                          onPressed: () => transformController.value = Matrix4.identity(),
-                          child: Text('Restablecer', style: AppTextStyles.xs),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+        return _ZoomableReceiptDialog(
+          imageChild: _buildReceiptImage(receipt, l10n, fit: BoxFit.contain),
         );
       },
     );
   }
 
-  Widget _buildReceiptImage(ReceiptEntity receipt, {BoxFit fit = BoxFit.cover}) {
+  Widget _buildReceiptImage(
+    ReceiptEntity receipt,
+    AppLocalizations l10n, {
+    BoxFit fit = BoxFit.cover,
+  }) {
     final bool isPdf = (receipt.imageLocalPath?.toLowerCase().endsWith('.pdf') ?? false) ||
         (receipt.imageStoragePath?.toLowerCase().endsWith('.pdf') ?? false);
     if (isPdf) {
@@ -154,7 +100,7 @@ class TicketDetailsScreen extends StatelessWidget {
             ),
             const SizedBox(height: AppTokens.space4),
             Text(
-              'Documento PDF importado',
+              l10n.addModalImportFileDesc,
               style: AppTextStyles.xs,
             ),
           ],
@@ -167,7 +113,7 @@ class TicketDetailsScreen extends StatelessWidget {
         return Image.file(
           localFile,
           fit: fit,
-          errorBuilder: (_, _, _) => _fallbackImagePlaceholder(),
+          errorBuilder: (_, _, _) => _fallbackImagePlaceholder(l10n),
         );
       }
     }
@@ -182,13 +128,13 @@ class TicketDetailsScreen extends StatelessWidget {
             child: CircularProgressIndicator(color: AppColors.accentText),
           );
         },
-        errorBuilder: (_, _, _) => _fallbackImagePlaceholder(),
+        errorBuilder: (_, _, _) => _fallbackImagePlaceholder(l10n),
       );
     }
-    return _fallbackImagePlaceholder();
+    return _fallbackImagePlaceholder(l10n);
   }
 
-  Widget _fallbackImagePlaceholder() {
+  Widget _fallbackImagePlaceholder(AppLocalizations l10n) {
     return Container(
       color: AppColors.surfaceElevated,
       alignment: Alignment.center,
@@ -197,7 +143,7 @@ class TicketDetailsScreen extends StatelessWidget {
         children: <Widget>[
           Icon(Icons.receipt_long_rounded, size: 48, color: AppColors.textMuted),
           const SizedBox(height: AppTokens.space8),
-          Text('Ticket escaneado con IA', style: AppTextStyles.xs),
+          Text(l10n.detailsPhotoTitle, style: AppTextStyles.xs),
         ],
       ),
     );
@@ -205,19 +151,23 @@ class TicketDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    ThemeTransitionHost.watch(context);
+    final AppLocalizations l10n = context.l10n;
     return BlocBuilder<TicketsCubit, TicketsState>(
       builder: (BuildContext context, TicketsState state) {
         final ReceiptEntity? receipt = state.receipts
             .where((ReceiptEntity r) => r.id == receiptId)
             .firstOrNull ??
-            state.selectedReceipt;
+            (state.selectedReceipt?.id == receiptId
+                ? state.selectedReceipt
+                : null);
 
         if (receipt == null) {
           return Scaffold(
             backgroundColor: AppColors.bg,
-            appBar: AppBar(title: const Text('Detalles del Ticket')),
+            appBar: AppBar(title: Text(l10n.detailsTitle)),
             body: Center(
-              child: Text('Ticket no encontrado.', style: AppTextStyles.sm),
+              child: Text(l10n.detailsNotFound, style: AppTextStyles.sm),
             ),
           );
         }
@@ -229,7 +179,7 @@ class TicketDetailsScreen extends StatelessWidget {
           backgroundColor: AppColors.bg,
           appBar: AppBar(
             leading: IconButton(
-              tooltip: 'Volver',
+              tooltip: l10n.actionBack,
               icon: Icon(
                 Icons.arrow_back_rounded,
                 color: AppColors.accentText,
@@ -242,10 +192,10 @@ class TicketDetailsScreen extends StatelessWidget {
                 }
               },
             ),
-            title: const Text('Detalles del Ticket'),
+            title: Text(l10n.detailsTitle),
             actions: <Widget>[
               IconButton(
-                tooltip: 'Editar líneas del ticket',
+                tooltip: l10n.detailsEditTooltip,
                 icon: Icon(
                   Icons.edit_outlined,
                   color: AppColors.accentText,
@@ -256,7 +206,7 @@ class TicketDetailsScreen extends StatelessWidget {
                 },
               ),
               IconButton(
-                tooltip: 'Eliminar ticket',
+                tooltip: l10n.detailsDeleteTooltip,
                 icon: Icon(
                   Icons.delete_outline_rounded,
                   color: AppColors.danger,
@@ -299,7 +249,9 @@ class TicketDetailsScreen extends StatelessWidget {
                                       ),
                                       const SizedBox(height: AppTokens.space4),
                                       Text(
-                                        receipt.formattedDate,
+                                        receipt.formattedDateForLocale(
+                                        l10n.localeName,
+                                      ),
                                         style: AppTextStyles.xs,
                                       ),
                                     ],
@@ -329,7 +281,10 @@ class TicketDetailsScreen extends StatelessWidget {
                                         borderRadius: AppTokens.borderPill,
                                       ),
                                       child: Text(
-                                        receipt.categoryName,
+                                        localizedCategoryLabel(
+                                          receipt.categorySlug,
+                                          l10n,
+                                        ),
                                         style: AppTextStyles.xs.copyWith(
                                           color: AppColors.text,
                                         ),
@@ -360,7 +315,7 @@ class TicketDetailsScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(width: AppTokens.space4),
                                     Text(
-                                      'Gasto deducible de IVA / IRPF',
+                                      l10n.detailsDeductibleBadge,
                                       style: AppTextStyles.xs.copyWith(
                                         color: AppColors.accentText,
                                       ),
@@ -397,7 +352,7 @@ class TicketDetailsScreen extends StatelessWidget {
                             child: Stack(
                               fit: StackFit.expand,
                               children: <Widget>[
-                                _buildReceiptImage(receipt),
+                                _buildReceiptImage(receipt, l10n),
                                 Container(
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
@@ -427,8 +382,11 @@ class TicketDetailsScreen extends StatelessWidget {
                                           ),
                                           const SizedBox(width: AppTokens.space8),
                                           Text(
-                                            'Ticket físico escaneado',
-                                            style: AppTextStyles.smMedium,
+                                            l10n.detailsPhotoTitle,
+                                            style: AppTextStyles.smMedium
+                                                .copyWith(
+                                                  color: AppColors.onAccent,
+                                                ),
                                           ),
                                         ],
                                       ),
@@ -442,7 +400,7 @@ class TicketDetailsScreen extends StatelessWidget {
                                           borderRadius: AppTokens.borderPill,
                                         ),
                                         child: Text(
-                                          'Toca para ampliar',
+                                          l10n.detailsPhotoTapHint,
                                           style: AppTextStyles.xs.copyWith(
                                             color: AppColors.onAccent,
                                             fontWeight: FontWeight.w600,
@@ -471,10 +429,13 @@ class TicketDetailsScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text('Productos', style: AppTextStyles.lg),
+                          Text(
+                            l10n.detailsProductsHeader,
+                            style: AppTextStyles.lg,
+                          ),
                           const SizedBox(height: AppTokens.space4),
                           Text(
-                            'Toca cualquier producto para comparar su precio entre supermercados',
+                            l10n.detailsProductsHint,
                             style: AppTextStyles.xs,
                           ),
                         ],
@@ -495,21 +456,30 @@ class TicketDetailsScreen extends StatelessWidget {
                         final ReceiptLineItem item = receipt.items[index];
                         return ProductLineCard(
                           productName: item.rawName,
-                          quantityLabel:
-                              'Cantidad: ${item.quantity.toStringAsFixed(0)}',
+                          quantityLabel: l10n.detailsQuantityLabel(
+                            item.quantity.toStringAsFixed(0),
+                          ),
                           formattedPrice: formatCents(
                             item.totalPriceCents,
                             currency: receipt.currency,
                           ),
                           onTap: () async {
+                            final String normalized =
+                                item.normalizedName.trim().isNotEmpty
+                                    ? item.normalizedName.trim()
+                                    : normalizeProductName(item.rawName);
+                            if (normalized.isEmpty) return;
                             final TicketsCubit cubit =
                                 context.read<TicketsCubit>();
-                            await cubit.loadProductPriceHistory(
-                              item.normalizedName,
-                            );
+                            await cubit.loadProductPriceHistory(normalized);
                             if (context.mounted) {
                               context.push(
-                                '/products/${Uri.encodeComponent(item.normalizedName)}/history',
+                                Uri(
+                                  path: '/products/history',
+                                  queryParameters: <String, String>{
+                                    'name': normalized,
+                                  },
+                                ).toString(),
                               );
                             }
                           },
@@ -529,7 +499,7 @@ class TicketDetailsScreen extends StatelessWidget {
                       ),
                       sliver: SliverToBoxAdapter(
                         child: Text(
-                          'Desglose de IVA',
+                          l10n.detailsVatHeader,
                           style: AppTextStyles.baseSemiBold,
                         ),
                       ),
@@ -555,11 +525,20 @@ class TicketDetailsScreen extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: <Widget>[
                                 Text(
-                                  'IVA ${tax.ratePercent}%',
+                                  l10n.detailsVatRate(tax.ratePercent),
                                   style: AppTextStyles.smMedium,
                                 ),
                                 Text(
-                                  'Cuota: ${formatCents(tax.vatCents, currency: receipt.currency)} (Base: ${formatCents(tax.netCents, currency: receipt.currency)})',
+                                  l10n.detailsVatLine(
+                                    formatCents(
+                                      tax.vatCents,
+                                      currency: receipt.currency,
+                                    ),
+                                    formatCents(
+                                      tax.netCents,
+                                      currency: receipt.currency,
+                                    ),
+                                  ),
                                   style: AppTextStyles.xs,
                                 ),
                               ],
@@ -579,6 +558,106 @@ class TicketDetailsScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _ZoomableReceiptDialog extends StatefulWidget {
+  const _ZoomableReceiptDialog({required this.imageChild});
+
+  final Widget imageChild;
+
+  @override
+  State<_ZoomableReceiptDialog> createState() => _ZoomableReceiptDialogState();
+}
+
+class _ZoomableReceiptDialogState extends State<_ZoomableReceiptDialog> {
+  final TransformationController _transformController =
+      TransformationController();
+
+  @override
+  void dispose() {
+    _transformController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
+    return Dialog.fullscreen(
+      backgroundColor: Colors.transparent,
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: InteractiveViewer(
+              transformationController: _transformController,
+              minScale: 1.0,
+              maxScale: 6.0,
+              boundaryMargin: const EdgeInsets.all(AppTokens.space24),
+              child: Center(child: widget.imageChild),
+            ),
+          ),
+          Positioned(
+            top: 40,
+            right: 20,
+            child: IconButton(
+              tooltip: l10n.actionClose,
+              style: IconButton.styleFrom(backgroundColor: Colors.black54),
+              icon: const Icon(
+                Icons.close_rounded,
+                color: Colors.white,
+                size: 28,
+              ),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ),
+          Positioned(
+            bottom: 30,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.space16,
+                  vertical: AppTokens.space8,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black87,
+                  borderRadius: AppTokens.borderPill,
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const Icon(
+                      Icons.pinch_rounded,
+                      color: Colors.white70,
+                      size: 18,
+                    ),
+                    const SizedBox(width: AppTokens.space8),
+                    Text(
+                      l10n.detailsPhotoTapHint,
+                      style: AppTextStyles.xs.copyWith(color: Colors.white),
+                    ),
+                    const SizedBox(width: AppTokens.space12),
+                    TextButton(
+                      onPressed: () =>
+                          _transformController.value = Matrix4.identity(),
+                      child: Text(
+                        '1x',
+                        style: AppTextStyles.xs.copyWith(
+                          color: AppColors.onAccent,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
