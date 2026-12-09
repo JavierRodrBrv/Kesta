@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/localization/error_localizer.dart';
@@ -25,6 +26,27 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _deductibleOnly = false;
+  String _appVersionLabel = 'v1.0.0 (Build 1)';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAppVersion();
+  }
+
+  Future<void> _loadAppVersion() async {
+    try {
+      final PackageInfo info = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      final String buildSuffix =
+          info.buildNumber.isNotEmpty ? ' (Build ${info.buildNumber})' : '';
+      setState(() {
+        _appVersionLabel = 'v${info.version}$buildSuffix';
+      });
+    } catch (_) {
+      // Keep default label in headless/unit test environments
+    }
+  }
 
   Future<void> _exportAndShareCsv(BuildContext context) async {
     final TicketsCubit cubit = context.read<TicketsCubit>();
@@ -804,10 +826,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: AppTokens.space20),
 
-                  // Versión de la app
+                  // Versión de la app (sincronizada con pubspec.yaml via PackageInfo)
                   Center(
                     child: Text(
-                      'v1.0.0 (Build 12)',
+                      _appVersionLabel,
                       style: AppTextStyles.xs.copyWith(color: AppColors.textMuted),
                     ),
                   ),

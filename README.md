@@ -36,11 +36,15 @@
 
 ---
 
-## Capturas de la aplicación
+## Capturas reales de la aplicación
 
-| Inicio y Resumen | Revisión de Ticket IA | Analíticas de Gasto | Comparador de Precios | Presupuestos |
-| :---: | :---: | :---: | :---: | :---: |
-| <img src="replica/clone-screens/S02-home.png" width="160" alt="Home" /> | <img src="replica/clone-screens/S04-review-ticket.png" width="160" alt="Revisión IA" /> | <img src="replica/clone-screens/S02-expense-analytics.png" width="160" alt="Analíticas" /> | <img src="replica/clone-screens/S08-price-comparator.png" width="160" alt="Histórico de precios" /> | <img src="replica/clone-screens/S09-budgets.png" width="160" alt="Presupuestos" /> |
+| Inicio de Sesión (OAuth) | Inicio y Resumen | Ticket Real + Extracción IA |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01_login.png" width="220" alt="Login Google y Email" /> | <img src="docs/screenshots/02_home.png" width="220" alt="Inicio y tickets" /> | <img src="docs/screenshots/03_ticket_detail.png" width="220" alt="Detalle de ticket escaneado con IA" /> |
+
+| Analíticas de Gasto | Comparador de Precios | Ajustes y Exportación CSV |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/04_analytics.png" width="220" alt="Analíticas de gasto" /> | <img src="docs/screenshots/08_price_history.png" width="220" alt="Comparador de precios" /> | <img src="docs/screenshots/07_settings_bottom.png" width="220" alt="Exportación contable CSV y versión" /> |
 
 ---
 
