@@ -1,114 +1,115 @@
-# 🧾 Kesta — AI Receipt Scanner & Expense Manager
+<p align="center">
+  <img src="assets/icon/kesta_icon.png" width="110" alt="Kesta logo" />
+</p>
 
-[![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)](https://dart.dev)
-[![Supabase](https://img.shields.io/badge/Backend-Supabase-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Google Gemini](https://img.shields.io/badge/AI-Google%20Gemini-4285F4?logo=google&logoColor=white)](https://ai.google.dev)
-[![Architecture](https://img.shields.io/badge/Architecture-Clean%20%2B%20BLoC%20(AMG%20v2.4)-blueviolet)](#architecture)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+<h1 align="center">Kesta — AI Receipt Scanner & Price Tracker</h1>
 
-**Kesta** is an intelligent, privacy-first mobile application built with **Flutter** that scans, extracts, and manages expense receipts with near-instant speed. Powered by a high-availability **Google Gemini AI cascade** and **Supabase Backend**, it transforms paper and digital receipts into structured financial insights with zero manual typing.
+<p align="center">
+  <strong>Aplicación multiplataforma en Flutter para digitalizar tickets con IA, analizar gastos por categoría, comparar evolución de precios entre supermercados y exportar IVA en CSV.</strong>
+</p>
+
+<p align="center">
+  <a href="https://javierrodrbrv.github.io/Kesta/">
+    <img src="https://img.shields.io/badge/Demo%20Web-Probar%20en%20vivo-0B8457?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Probar Demo Web" />
+  </a>
+  <a href="https://github.com/JavierRodrBrv/Kesta/releases/latest">
+    <img src="https://img.shields.io/badge/Android%20APK-Descargar%20Release-3DDC84?style=for-the-badge&logo=android&logoColor=black" alt="Descargar APK Android" />
+  </a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white" alt="Flutter" />
+  <img src="https://img.shields.io/badge/Dart-3.10+-0175C2?logo=dart&logoColor=white" alt="Dart" />
+  <img src="https://img.shields.io/badge/Architecture-Clean%20%2B%20BLoC-6C63FF" alt="Clean Architecture + BLoC" />
+  <img src="https://img.shields.io/badge/Backend-Supabase%20%2B%20Gemini%20AI-3ECF8E?logo=supabase&logoColor=white" alt="Supabase + Gemini AI" />
+  <img src="https://img.shields.io/badge/Tests-47%20Passing-brightgreen" alt="47 Tests Passing" />
+  <img src="https://img.shields.io/badge/i18n-ES%20%7C%20EN-orange" alt="i18n ES EN" />
+</p>
 
 ---
 
-## ✨ Features
+## Demo en vivo (sin registro)
 
-- 📸 **AI Receipt Extraction:** Point the camera at any supermarket or restaurant ticket. Gemini extracts merchant, date, tax breakdown, individual product lines, and totals in seconds.
-- ⚡ **High-Availability AI Cascade:** Resilient multi-tier fallback (`gemini-flash-lite-latest` → `gemini-3.5-flash` → `gemini-3.5-flash-lite`) designed for Google Free Tier reliability.
-- 🔒 **SHA-256 Deduplication Cache:** Exact duplicate scans return instantly from cryptographic cache at $0 token cost.
-- 🛡️ **Privacy-First:** User personal data (email, name, user_id) is never sent to AI providers.
-- 📊 **Budgets & Analytics:** Track spending across categories (Supermarket, Restaurant, Fuel, Shopping, Health, Services) with progress meters and period comparisons.
-- 📱 **Obsidian Carbon Design System:** Dark-mode UI (`#111113`), Electric Indigo accents (`#4F67F0`), tabular figures, WCAG AA/AAA contrast, and 120 FPS sliver lists.
-- 💾 **Offline-First:** Works offline with local SQLite storage; automatically syncs with Supabase when online.
-- 🔍 **Interactive Viewer:** Pinch-to-zoom and pan on captured receipt photos.
+* **Web App (GitHub Pages):** **[https://javierrodrbrv.github.io/Kesta/](https://javierrodrbrv.github.io/Kesta/)**  
+  Arranca directamente en modo demo interactivo con tickets reales de ejemplo, analíticas, histórico de precios, presupuestos, cambio de idioma (ES/EN) y tema claro/oscuro.
+* **Android (APK Release):** **[Descargar última versión en GitHub Releases](https://github.com/JavierRodrBrv/Kesta/releases/latest)**
 
 ---
 
-## 🏗️ Architecture
+## Capturas de la aplicación
 
-Kesta strictly follows **Clean Architecture** and the **AMG v2.4 (Architect Master Governor)** standard:
+| Inicio y Resumen | Revisión de Ticket IA | Analíticas de Gasto | Comparador de Precios | Presupuestos |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="replica/clone-screens/S02-home.png" width="160" alt="Home" /> | <img src="replica/clone-screens/S04-review-ticket.png" width="160" alt="Revisión IA" /> | <img src="replica/clone-screens/S02-expense-analytics.png" width="160" alt="Analíticas" /> | <img src="replica/clone-screens/S08-price-comparator.png" width="160" alt="Histórico de precios" /> | <img src="replica/clone-screens/S09-budgets.png" width="160" alt="Presupuestos" /> |
+
+---
+
+## Funcionalidades clave
+
+* **Escaneo de tickets con IA multimodal:** Extracción estructurada de comercio, fecha, líneas de producto, cantidades/peso, precios unitarios y desglose de IVA mediante **Supabase Edge Functions + Gemini AI** con **caché SHA-256** para evitar reprocesamientos y reducir costes de inferencia.
+* **Captura nativa multiplataforma:** Escáner de documentos con **Google ML Kit** en Android, fallback automático a cámara/galería en iOS e importación de imágenes y PDFs (`file_picker` / `image_picker`).
+* **Histórico de precios y comparador:** Seguimiento automático de la evolución de precio de cada producto normalizado entre comercios, con alertas de subida.
+* **Control de presupuestos y analíticas:** Gráficas por categoría y periodo, alertas por umbral de gasto y exportación contable en **CSV** con soporte nativo de Share Sheet (`share_plus`, incluido `sharePositionOrigin` en iPad).
+* **Autenticación y sincronización multi-dispositivo:** Supabase Auth (Email + OTP / Deep Links de recuperación, **Google Sign-In** y **Sign in with Apple** en iOS con `nonce` SHA-256) y borrado completo de cuenta (cumplimiento App Store Guideline 5.1.1(v)).
+* **Offline-first & UX pulida:** Detección de conectividad en tiempo real (`connectivity_plus`), caché local persistente (`shared_preferences`), localización completa **ES/EN** (`intl` / `.arb`), tema claro/oscuro animado y Design System basado en tokens (WCAG AA/AAA).
+
+---
+
+## Arquitectura y Stack Técnico
+
+El proyecto sigue **Clean Architecture** con separación estricta por capas y gestión de estado unidireccional:
 
 ```text
 lib/
+├── app/router/                 # Navegación declarativa (go_router) y transiciones custom
 ├── core/
-│   ├── failures/           # Typed domain failures (NetworkFailure, ServerFailure...)
-│   ├── network/            # HttpClient, SSL & interceptors
-│   ├── theme/              # AppColors, AppTokens (Obsidian Carbon Design System)
-│   └── utils/              # Formatters (currency, dates)
-└── features/
-    └── tickets/
-        ├── domain/         # Pure business models (ReceiptEntity, TicketRepository)
-        ├── data/           # Remote & Local data sources (Supabase REST + SQLite)
-        └── presentation/   # BLoC/Cubit, GoRouter, Slivers & Screens (S01 - S10)
-supabase/
-├── migrations/             # SQL schemas, RLS policies, RPC functions
-└── functions/              # Deno Edge Functions (extract-receipt, export-expenses...)
+│   ├── error/                  # Failures tipados y ErrorMapper centralizado
+│   ├── localization/           # Localización de errores y extensiones l10n (ES/EN)
+│   ├── network/                # Servicio reactivo de conectividad
+│   ├── theme/                  # Design tokens, paleta WCAG y categorías
+│   └── widgets/                # Primitivas UI, animaciones y loaders propios
+├── features/tickets/
+│   ├── domain/                 # Entidades inmutables (Equatable) y contrato TicketRepository
+│   ├── data/                   # Repositorios (Supabase REST + caché local persistente)
+│   └── presentation/           # TicketsCubit (BLoC), 11 pantallas y modales
+└── l10n/                       # Recursos ARB generados (app_es.arb / app_en.arb)
 ```
+
+| Capa / Área | Tecnología |
+| :--- | :--- |
+| **Framework** | Flutter 3 & Dart 3 (Android, iOS, Web) |
+| **Estado y DI** | `flutter_bloc` (Cubit), `equatable`, `get_it` |
+| **Errores funcionales** | `fpdart` (`Either<Failure, T>`) |
+| **Navegación** | `go_router` con soporte de Deep Links |
+| **Backend & IA** | Supabase (Auth, REST, Storage, Edge Functions) + Gemini Vision |
+| **CI/CD** | GitHub Actions → despliegue automático de la demo Web en GitHub Pages |
+| **Testing** | `flutter_test`, `bloc_test`, `mocktail` (**47 tests automatizados**, `dart analyze` con 0 issues) |
 
 ---
 
-## 🚀 Getting Started
-
-### Prerequisites
-
-- [Flutter SDK](https://docs.flutter.dev/get-started/install) (`^3.10.0` or higher)
-- [Dart SDK](https://dart.dev/get-dart)
-- [Supabase CLI](https://supabase.com/docs/guides/cli) *(optional, for local Edge Functions)*
-
-### 1. Clone the repository
+## Ejecución en local
 
 ```bash
-git clone https://github.com/JavierRodrBrv/kesta.git
-cd kesta
-```
-
-### 2. Install dependencies
-
-```bash
+# 1. Instalar dependencias
 flutter pub get
-```
 
-### 3. Environment Configuration
-
-Copy `.env.example` to `.env` (or pass values via `--dart-define`):
-
-```bash
-cp .env.example .env
-```
-
-Variables required:
-- `SUPABASE_URL`: Your Supabase Project URL.
-- `SUPABASE_ANON_KEY`: Your Supabase Anonymous Public Key.
-- `GEMINI_API_KEY`: *(Optional in app)* Can be entered in the mobile UI under *Ajustes → Motor IA* or configured as a Supabase Edge Function secret.
-
-### 4. Run the app
-
-```bash
-flutter run
-```
-
----
-
-## 🧪 Testing & Code Quality
-
-Run tests and strict static analysis:
-
-```bash
-# Run unit & widget tests (26 test suite)
+# 2. Ejecutar análisis estático y batería de tests (47 tests)
+dart analyze
 flutter test
 
-# Run linter & static analysis
-dart analyze
+# 3. Lanzar en modo demo Web
+flutter run -d chrome
+
+# 4. Compilar release Web o Android
+flutter build web --release
+flutter build apk --release
 ```
 
 ---
 
-## 🔐 Security & RLS
+## Autor y Contacto
 
-All database tables (`receipts`, `receipt_items`, `budgets`, `profiles`) are protected with **PostgreSQL Row Level Security (RLS)**. Users can only read and mutate their own financial data.
+Desarrollado por **Javier Rodríguez** — *Flutter & Mobile Developer*.
 
----
-
-## 📄 License
-
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+* **GitHub:** [github.com/JavierRodrBrv](https://github.com/JavierRodrBrv)
+* **Demo interactiva:** [javierrodrbrv.github.io/Kesta](https://javierrodrbrv.github.io/Kesta/)
