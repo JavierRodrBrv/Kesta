@@ -557,6 +557,7 @@ final class LocalMemoryTicketRepository implements TicketRepository {
     String? password,
     bool isSignUp = false,
     String? fullName,
+    String? nonce,
   }) async {
     if (email.trim().isEmpty && provider == 'email') {
       return const Left<Failure, UserProfile>(

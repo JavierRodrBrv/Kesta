@@ -160,14 +160,16 @@ class _ScannerScreenState extends State<ScannerScreen> {
       setState(() => _selectedImageBytes = bytes);
 
       String? localPath;
-      try {
-        final Directory appDir = await getApplicationDocumentsDirectory();
-        final String savedPath =
-            '${appDir.path}/kesta_receipt_${DateTime.now().millisecondsSinceEpoch}.jpg';
-        final File savedFile = await File(picked.path).copy(savedPath);
-        localPath = savedFile.path;
-      } catch (_) {
-        localPath = picked.path;
+      if (!kIsWeb) {
+        try {
+          final Directory appDir = await getApplicationDocumentsDirectory();
+          final String savedPath =
+              '${appDir.path}/kesta_receipt_${DateTime.now().millisecondsSinceEpoch}.jpg';
+          final File savedFile = await File(picked.path).copy(savedPath);
+          localPath = savedFile.path;
+        } catch (_) {
+          localPath = picked.path;
+        }
       }
 
       if (!mounted) return;

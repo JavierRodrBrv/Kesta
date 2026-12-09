@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,6 +22,15 @@ import 'l10n/app_localizations_es.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb) {
+    final LocalMemoryTicketRepository webDemoRepo = LocalMemoryTicketRepository(
+      useSeedData: true,
+    );
+    final TicketsCubit cubit = TicketsCubit(webDemoRepo);
+    await cubit.initialize();
+    runApp(KestaApp(cubit: cubit, initialLocation: '/'));
+    return;
+  }
   final LocalMemoryTicketRepository localCache = LocalMemoryTicketRepository(
     useSeedData: false,
   );

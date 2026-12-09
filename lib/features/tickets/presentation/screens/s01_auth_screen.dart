@@ -1,9 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/localization/error_localizer.dart';
 import '../../../../core/localization/l10n_extension.dart';
@@ -36,6 +40,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isForgotPasswordMode = false;
   bool _isRecoveryVerification = false;
   bool _isGoogleAuthenticating = false;
+  bool _isAppleAuthenticating = false;
   bool _isResendingEmail = false;
   String? _pendingConfirmationEmail;
   String? _resendSuccessMessage;
@@ -56,6 +61,26 @@ class _AuthScreenState extends State<AuthScreen> {
 
   static const String _kGoogleWebClientId =
       '1001542372955-ftkui0lo7d8hsgq98qch7k3g0ho4t1rb.apps.googleusercontent.com';
+  static const String _kGoogleIosClientId = String.fromEnvironment(
+    'GOOGLE_IOS_CLIENT_ID',
+    defaultValue: '',
+  );
+
+  String _generateRawNonce([int length = 32]) {
+    const String charset =
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    final Random random = Random.secure();
+    return List<String>.generate(
+      length,
+      (_) => charset[random.nextInt(charset.length)],
+    ).join();
+  }
+
+  String _sha256ofString(String input) {
+    final List<int> bytes = utf8.encode(input);
+    final Digest digest = sha256.convert(bytes);
+    return digest.toString();
+  }
 
   Future<void> _navigateAfterAuth(TicketsCubit cubit) async {
     final bool showTutorial = await cubit.shouldShowOnboarding();
@@ -78,8 +103,14 @@ class _AuthScreenState extends State<AuthScreen> {
             _localError = null;
             _isGoogleAuthenticating = true;
           });
-          await GoogleSignIn.instance
-              .initialize(serverClientId: _kGoogleWebClientId);
+          await GoogleSignIn.instance.initialize(
+            clientId: !kIsWeb &&
+                    Platform.isIOS &&
+                    _kGoogleIosClientId.isNotEmpty
+                ? _kGoogleIosClientId
+                : null,
+            serverClientId: _kGoogleWebClientId,
+          );
           final GoogleSignInAccount account =
               await GoogleSignIn.instance.authenticate();
           final String? idToken = account.authentication.idToken;
@@ -119,6 +150,81 @@ class _AuthScreenState extends State<AuthScreen> {
           await _navigateAfterAuth(cubit);
         }
         return;
+      }
+    }
+
+    if (provider == 'apple') {
+      if (cubit.state.isOfflineSimulated) {
+        setState(() => _localError = l10n.errAuthOffline);
+        return;
+      }
+      if (!kIsWeb && Platform.isIOS) {
+        try {
+          setState(() {
+            _localError = null;
+            _isAppleAuthenticating = true;
+          });
+          final String rawNonce = _generateRawNonce();
+          final String hashedNonce = _sha256ofString(rawNonce);
+          final AuthorizationCredentialAppleID credential =
+              await SignInWithApple.getAppleIDCredential(
+            scopes: <AppleIDAuthorizationScopes>[
+              AppleIDAuthorizationScopes.email,
+              AppleIDAuthorizationScopes.fullName,
+            ],
+            nonce: hashedNonce,
+          );
+          final String? idToken = credential.identityToken;
+          if (idToken == null || idToken.isEmpty) {
+            throw StateError('Apple Sign-In did not return an identity token.');
+          }
+          final String fullName = <String?>[
+            credential.givenName,
+            credential.familyName,
+          ]
+              .where((String? part) => part != null && part.trim().isNotEmpty)
+              .map((String? part) => part!.trim())
+              .join(' ');
+          await cubit.signIn(
+            email: credential.email ?? '',
+            provider: 'apple',
+            password: idToken,
+            nonce: rawNonce,
+            fullName: fullName.isNotEmpty ? fullName : null,
+          );
+          if (!mounted) return;
+          setState(() => _isAppleAuthenticating = false);
+          if (cubit.state.isAuthenticated) {
+            await _navigateAfterAuth(cubit);
+          }
+          return;
+        } on SignInWithAppleAuthorizationException catch (e) {
+          if (!mounted) return;
+          if (e.code == AuthorizationErrorCode.canceled) {
+            setState(() => _isAppleAuthenticating = false);
+            return;
+          }
+          setState(() {
+            _isAppleAuthenticating = false;
+            _localError = localizedExceptionMessage(
+              e,
+              l10n,
+              isAuth: true,
+            );
+          });
+          return;
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _isAppleAuthenticating = false;
+            _localError = localizedExceptionMessage(
+              e,
+              l10n,
+              isAuth: true,
+            );
+          });
+          return;
+        }
       }
     }
 
@@ -280,7 +386,9 @@ class _AuthScreenState extends State<AuthScreen> {
         builder: (BuildContext context, TicketsState state) {
           final AppLocalizations l10n = context.l10n;
           final bool isAuthenticating =
-              state.status == TicketsStatus.loading || _isGoogleAuthenticating;
+              state.status == TicketsStatus.loading ||
+                  _isGoogleAuthenticating ||
+                  _isAppleAuthenticating;
           final String? activeError = state.isOfflineSimulated
               ? l10n.errAuthOffline
               : (_localError ??

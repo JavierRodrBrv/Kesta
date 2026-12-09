@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -276,7 +277,8 @@ class _ReviewTicketScreenState extends State<ReviewTicketScreen> {
     ReceiptEntity draft,
   ) {
     final AppLocalizations l10n = context.l10n;
-    final bool hasLocalPhoto = draft.imageLocalPath != null &&
+    final bool hasLocalPhoto = !kIsWeb &&
+        draft.imageLocalPath != null &&
         !draft.imageLocalPath!.toLowerCase().endsWith('.pdf') &&
         File(draft.imageLocalPath!).existsSync();
 

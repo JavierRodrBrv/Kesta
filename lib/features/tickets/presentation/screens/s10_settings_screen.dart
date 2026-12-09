@@ -50,6 +50,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
 
+    final RenderBox? box = context.findRenderObject() as RenderBox?;
+    final Rect shareOrigin = box != null && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : const Rect.fromLTWH(0, 0, 1, 1);
+
     bool sharedNatively = false;
     try {
       final Directory dir = await getTemporaryDirectory();
@@ -59,6 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ShareParams(
           files: <XFile>[XFile(file.path, mimeType: 'text/csv')],
           subject: '${l10n.settingsAccountingExportTitle} — ${l10n.appTitle}',
+          sharePositionOrigin: shareOrigin,
         ),
       );
       sharedNatively = true;

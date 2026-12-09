@@ -368,6 +368,7 @@ final class SupabaseRestTicketRepository implements TicketRepository {
     String? password,
     bool isSignUp = false,
     String? fullName,
+    String? nonce,
   }) async {
     final String cleanEmail = email.trim();
     if (cleanEmail.isEmpty && provider == 'email') {
@@ -379,27 +380,34 @@ final class SupabaseRestTicketRepository implements TicketRepository {
       );
     }
 
-    if (isCloudConfigured &&
-        provider == 'google' &&
+    final bool isOAuthIdToken = isCloudConfigured &&
+        (provider == 'google' || provider == 'apple') &&
         password != null &&
         password.isNotEmpty &&
-        password != 'google_oauth_token') {
+        password != 'google_oauth_token' &&
+        password != 'apple_oauth_token';
+
+    if (isOAuthIdToken) {
       try {
         final Uri authUri =
             Uri.parse('$_supabaseUrl/auth/v1/token?grant_type=id_token');
+        final Map<String, dynamic> authBody = <String, dynamic>{
+          'provider': provider,
+          'id_token': password.trim(),
+        };
+        if (nonce != null && nonce.isNotEmpty) {
+          authBody['nonce'] = nonce;
+        }
         final Map<String, dynamic>? authResp = await _requestJson(
           'POST',
           authUri,
-          body: <String, dynamic>{
-            'provider': 'google',
-            'id_token': password.trim(),
-          },
+          body: authBody,
         );
         final String? token = authResp?['access_token']?.toString();
         final String? refreshToken = authResp?['refresh_token']?.toString();
         final Map<String, dynamic>? userMap =
             (authResp?['user'] as Map<String, dynamic>?) ?? authResp;
-        final String uid = (userMap?['id'] ?? 'usr-google').toString();
+        final String uid = (userMap?['id'] ?? 'usr-$provider').toString();
 
         if (token != null && token.isNotEmpty) {
           await _persistTokens(
@@ -408,23 +416,32 @@ final class SupabaseRestTicketRepository implements TicketRepository {
           );
         }
 
+        final String fallbackName =
+            provider == 'apple' ? 'Usuario Apple' : 'Usuario Google';
+        final String fallbackEmail = provider == 'apple'
+            ? 'usuario@privaterelay.appleid.com'
+            : 'usuario@gmail.com';
         final Map<String, dynamic>? metadata =
             userMap?['user_metadata'] as Map<String, dynamic>?;
-        final String displayName = (metadata?['full_name'] ??
-                metadata?['name'] ??
-                (cleanEmail.contains('@')
-                    ? cleanEmail.split('@').first
-                    : 'Usuario Google'))
+        final String providedName = (fullName ?? '').trim();
+        final String resolvedEmail = cleanEmail.isNotEmpty
+            ? cleanEmail
+            : (userMap?['email'] ?? fallbackEmail).toString();
+        final String displayName = (providedName.isNotEmpty
+                ? providedName
+                : (metadata?['full_name'] ??
+                    metadata?['name'] ??
+                    (resolvedEmail.contains('@')
+                        ? resolvedEmail.split('@').first
+                        : fallbackName)))
             .toString();
 
         final UserProfile profile = UserProfile(
           id: uid,
-          email: cleanEmail.isNotEmpty
-              ? cleanEmail
-              : (userMap?['email'] ?? 'usuario@gmail.com').toString(),
+          email: resolvedEmail,
           displayName: displayName.isNotEmpty
               ? displayName[0].toUpperCase() + displayName.substring(1)
-              : 'Usuario Google',
+              : fallbackName,
           preferredLocale: _localCache.currentLocale,
           defaultCurrency: 'EUR',
           planTier: 'free',

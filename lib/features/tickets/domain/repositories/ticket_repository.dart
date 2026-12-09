@@ -10,6 +10,7 @@ abstract interface class TicketRepository {
     String? password,
     bool isSignUp = false,
     String? fullName,
+    String? nonce,
   });
 
   Future<Either<Failure, UserProfile>> completeAuthCallback({

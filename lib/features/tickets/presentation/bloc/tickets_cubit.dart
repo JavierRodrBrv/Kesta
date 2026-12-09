@@ -379,6 +379,7 @@ final class TicketsCubit extends Cubit<TicketsState> {
     String? password,
     bool isSignUp = false,
     String? fullName,
+    String? nonce,
   }) async {
     if (state.isOfflineSimulated) {
       const NetworkFailure offlineAuth = NetworkFailure(
@@ -401,6 +402,7 @@ final class TicketsCubit extends Cubit<TicketsState> {
       password: password,
       isSignUp: isSignUp,
       fullName: fullName,
+      nonce: nonce,
     );
     await result.fold(
       (Failure failure) async {

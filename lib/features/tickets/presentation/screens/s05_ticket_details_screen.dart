@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -80,7 +81,7 @@ class TicketDetailsScreen extends StatelessWidget {
         (receipt.imageStoragePath?.toLowerCase().endsWith('.pdf') ?? false);
     if (isPdf) {
       final String fileName = receipt.imageLocalPath != null
-          ? receipt.imageLocalPath!.split(Platform.pathSeparator).last
+          ? receipt.imageLocalPath!.split(RegExp(r'[/\\]')).last
           : 'Ticket_documento.pdf';
       return Container(
         color: AppColors.surfaceElevated,
@@ -107,7 +108,7 @@ class TicketDetailsScreen extends StatelessWidget {
         ),
       );
     }
-    if (receipt.imageLocalPath != null) {
+    if (!kIsWeb && receipt.imageLocalPath != null) {
       final File localFile = File(receipt.imageLocalPath!);
       if (localFile.existsSync()) {
         return Image.file(
