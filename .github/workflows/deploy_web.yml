@@ -32,7 +32,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Flutter Web (Release)
-        run: flutter build web --release --base-href "/SmartTickets/"
+        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
 
       - name: Copy index.html to 404.html for SPA routing
         run: cp build/web/index.html build/web/404.html
