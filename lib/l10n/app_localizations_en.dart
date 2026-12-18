@@ -1074,4 +1074,120 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingSlide4Scene3 => '3 · VAT CSV ready';
+
+  @override
+  String get recurringTitle => 'Recurring Expenses';
+
+  @override
+  String get recurringTooltip => 'Recurring expenses';
+
+  @override
+  String get recurringAddTooltip => 'Add recurring expense';
+
+  @override
+  String get recurringAddAction => 'Add recurring expense';
+
+  @override
+  String get recurringMonthlyTotalLabel => 'Fixed monthly total';
+
+  @override
+  String recurringActiveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active expenses',
+      one: '1 active expense',
+      zero: 'No active expenses',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recurringEmptyTitle => 'No recurring expenses';
+
+  @override
+  String get recurringEmptySubtitle =>
+      'Add your subscriptions, rent, or fixed bills to record them automatically every month.';
+
+  @override
+  String recurringDayOfMonthSubtitle(int day) {
+    return 'Recorded on day $day of each month';
+  }
+
+  @override
+  String recurringPausedSubtitle(int day) {
+    return 'Paused · Day $day of each month';
+  }
+
+  @override
+  String recurringEditTooltip(String name) {
+    return 'Edit $name';
+  }
+
+  @override
+  String recurringToggleTooltip(String name) {
+    return 'Toggle $name active state';
+  }
+
+  @override
+  String get recurringCreateDialogTitle => 'New recurring expense';
+
+  @override
+  String get recurringEditDialogTitle => 'Edit recurring expense';
+
+  @override
+  String get recurringNameLabel => 'Expense name';
+
+  @override
+  String get recurringNameHint => 'e.g. Rent, Gym, Internet...';
+
+  @override
+  String recurringAmountLabel(String currency) {
+    return 'Monthly amount ($currency)';
+  }
+
+  @override
+  String get recurringDayLabel => 'Billing day (1-31)';
+
+  @override
+  String get recurringDeductibleLabel => 'Tax-deductible';
+
+  @override
+  String get recurringDeductibleSubtitle =>
+      'Include when exporting deductible receipts';
+
+  @override
+  String get recurringEditNote =>
+      'Changes will apply starting this month without altering past months.';
+
+  @override
+  String get recurringErrNameEmpty => 'Please enter a name for the expense.';
+
+  @override
+  String get recurringErrAmountInvalid => 'Enter an amount greater than 0.';
+
+  @override
+  String get recurringErrDayInvalid => 'Enter a valid day between 1 and 31.';
+
+  @override
+  String get recurringSaveError => 'Could not save the recurring expense.';
+
+  @override
+  String get recurringBadgeShort => 'Fixed';
+
+  @override
+  String get reviewRecurringTitle => 'Monthly recurring expense';
+
+  @override
+  String reviewRecurringSubtitle(int day) {
+    return 'Will be recorded automatically on day $day of each month';
+  }
+
+  @override
+  String recurringDetailsBadge(int day) {
+    return 'Monthly recurring · Day $day';
+  }
+
+  @override
+  String get recurringManageAction => 'Manage recurring';
 }

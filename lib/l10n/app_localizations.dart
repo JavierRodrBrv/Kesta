@@ -2023,6 +2023,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'3 · VAT CSV ready'**
   String get onboardingSlide4Scene3;
+
+  /// No description provided for @recurringTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring Expenses'**
+  String get recurringTitle;
+
+  /// No description provided for @recurringTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring expenses'**
+  String get recurringTooltip;
+
+  /// No description provided for @recurringAddTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Add recurring expense'**
+  String get recurringAddTooltip;
+
+  /// No description provided for @recurringAddAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add recurring expense'**
+  String get recurringAddAction;
+
+  /// No description provided for @recurringMonthlyTotalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed monthly total'**
+  String get recurringMonthlyTotalLabel;
+
+  /// No description provided for @recurringActiveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No active expenses} =1{1 active expense} other{{count} active expenses}}'**
+  String recurringActiveCount(int count);
+
+  /// No description provided for @recurringEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No recurring expenses'**
+  String get recurringEmptyTitle;
+
+  /// No description provided for @recurringEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your subscriptions, rent, or fixed bills to record them automatically every month.'**
+  String get recurringEmptySubtitle;
+
+  /// No description provided for @recurringDayOfMonthSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded on day {day} of each month'**
+  String recurringDayOfMonthSubtitle(int day);
+
+  /// No description provided for @recurringPausedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused · Day {day} of each month'**
+  String recurringPausedSubtitle(int day);
+
+  /// No description provided for @recurringEditTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit {name}'**
+  String recurringEditTooltip(String name);
+
+  /// No description provided for @recurringToggleTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle {name} active state'**
+  String recurringToggleTooltip(String name);
+
+  /// No description provided for @recurringCreateDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New recurring expense'**
+  String get recurringCreateDialogTitle;
+
+  /// No description provided for @recurringEditDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit recurring expense'**
+  String get recurringEditDialogTitle;
+
+  /// No description provided for @recurringNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense name'**
+  String get recurringNameLabel;
+
+  /// No description provided for @recurringNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Rent, Gym, Internet...'**
+  String get recurringNameHint;
+
+  /// No description provided for @recurringAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly amount ({currency})'**
+  String recurringAmountLabel(String currency);
+
+  /// No description provided for @recurringDayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Billing day (1-31)'**
+  String get recurringDayLabel;
+
+  /// No description provided for @recurringDeductibleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tax-deductible'**
+  String get recurringDeductibleLabel;
+
+  /// No description provided for @recurringDeductibleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Include when exporting deductible receipts'**
+  String get recurringDeductibleSubtitle;
+
+  /// No description provided for @recurringEditNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes will apply starting this month without altering past months.'**
+  String get recurringEditNote;
+
+  /// No description provided for @recurringErrNameEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a name for the expense.'**
+  String get recurringErrNameEmpty;
+
+  /// No description provided for @recurringErrAmountInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount greater than 0.'**
+  String get recurringErrAmountInvalid;
+
+  /// No description provided for @recurringErrDayInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid day between 1 and 31.'**
+  String get recurringErrDayInvalid;
+
+  /// No description provided for @recurringSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the recurring expense.'**
+  String get recurringSaveError;
+
+  /// No description provided for @recurringBadgeShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed'**
+  String get recurringBadgeShort;
+
+  /// No description provided for @reviewRecurringTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly recurring expense'**
+  String get reviewRecurringTitle;
+
+  /// No description provided for @reviewRecurringSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Will be recorded automatically on day {day} of each month'**
+  String reviewRecurringSubtitle(int day);
+
+  /// No description provided for @recurringDetailsBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly recurring · Day {day}'**
+  String recurringDetailsBadge(int day);
+
+  /// No description provided for @recurringManageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage recurring'**
+  String get recurringManageAction;
 }
 
 class _AppLocalizationsDelegate

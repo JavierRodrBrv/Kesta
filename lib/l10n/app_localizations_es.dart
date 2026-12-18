@@ -1086,4 +1086,120 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get onboardingSlide4Scene3 => '3 · CSV con IVA listo';
+
+  @override
+  String get recurringTitle => 'Gastos Recurrentes';
+
+  @override
+  String get recurringTooltip => 'Gastos recurrentes';
+
+  @override
+  String get recurringAddTooltip => 'Añadir gasto recurrente';
+
+  @override
+  String get recurringAddAction => 'Añadir gasto fijo';
+
+  @override
+  String get recurringMonthlyTotalLabel => 'Total mensual fijo';
+
+  @override
+  String recurringActiveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count gastos activos',
+      one: '1 gasto activo',
+      zero: 'Sin gastos activos',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recurringEmptyTitle => 'Sin gastos recurrentes';
+
+  @override
+  String get recurringEmptySubtitle =>
+      'Añade tus suscripciones, alquiler o facturas fijas para registrarlas cada mes automáticamente.';
+
+  @override
+  String recurringDayOfMonthSubtitle(int day) {
+    return 'Se registra el día $day de cada mes';
+  }
+
+  @override
+  String recurringPausedSubtitle(int day) {
+    return 'Pausado · Día $day de cada mes';
+  }
+
+  @override
+  String recurringEditTooltip(String name) {
+    return 'Editar $name';
+  }
+
+  @override
+  String recurringToggleTooltip(String name) {
+    return 'Activar o pausar $name';
+  }
+
+  @override
+  String get recurringCreateDialogTitle => 'Nuevo gasto recurrente';
+
+  @override
+  String get recurringEditDialogTitle => 'Editar gasto recurrente';
+
+  @override
+  String get recurringNameLabel => 'Nombre del gasto';
+
+  @override
+  String get recurringNameHint => 'Ej. Alquiler, Gimnasio, Fibra...';
+
+  @override
+  String recurringAmountLabel(String currency) {
+    return 'Importe mensual ($currency)';
+  }
+
+  @override
+  String get recurringDayLabel => 'Día de cobro (1-31)';
+
+  @override
+  String get recurringDeductibleLabel => 'Gasto deducible';
+
+  @override
+  String get recurringDeductibleSubtitle =>
+      'Incluir al exportar tickets deducibles';
+
+  @override
+  String get recurringEditNote =>
+      'Los cambios aplicarán a partir de este mes sin alterar meses pasados.';
+
+  @override
+  String get recurringErrNameEmpty => 'Introduce un nombre para el gasto.';
+
+  @override
+  String get recurringErrAmountInvalid => 'Introduce un importe mayor que 0.';
+
+  @override
+  String get recurringErrDayInvalid => 'Introduce un día válido entre 1 y 31.';
+
+  @override
+  String get recurringSaveError => 'No se pudo guardar el gasto recurrente.';
+
+  @override
+  String get recurringBadgeShort => 'Fijo';
+
+  @override
+  String get reviewRecurringTitle => 'Gasto recurrente mensual';
+
+  @override
+  String reviewRecurringSubtitle(int day) {
+    return 'Se registrará automáticamente el día $day de cada mes';
+  }
+
+  @override
+  String recurringDetailsBadge(int day) {
+    return 'Recurrente mensual · Día $day';
+  }
+
+  @override
+  String get recurringManageAction => 'Gestionar recurrencia';
 }

@@ -26,7 +26,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _deductibleOnly = false;
-  String _appVersionLabel = 'v1.0.0 (Build 1)';
+  String _appVersionLabel = 'v1.1.0 (Build 2)';
 
   @override
   void initState() {

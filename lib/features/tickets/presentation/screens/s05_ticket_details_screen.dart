@@ -295,34 +295,108 @@ class TicketDetailsScreen extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            if (receipt.isDeductible) ...<Widget>[
+                            if (receipt.isDeductible ||
+                                receipt.isRecurring) ...<Widget>[
                               const SizedBox(height: AppTokens.space12),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppTokens.space8,
-                                  vertical: AppTokens.space4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.accent.withValues(alpha: 0.15),
-                                  borderRadius: AppTokens.borderSm,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    Icon(
-                                      Icons.receipt_rounded,
-                                      size: 14,
-                                      color: AppColors.accentText,
+                              Wrap(
+                                spacing: AppTokens.space8,
+                                runSpacing: AppTokens.space8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: <Widget>[
+                                  if (receipt.isDeductible)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppTokens.space8,
+                                        vertical: AppTokens.space4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.accent.withValues(
+                                          alpha: 0.15,
+                                        ),
+                                        borderRadius: AppTokens.borderSm,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: <Widget>[
+                                          Icon(
+                                            Icons.receipt_rounded,
+                                            size: 14,
+                                            color: AppColors.accentText,
+                                          ),
+                                          const SizedBox(
+                                            width: AppTokens.space4,
+                                          ),
+                                          Text(
+                                            l10n.detailsDeductibleBadge,
+                                            style: AppTextStyles.xs.copyWith(
+                                              color: AppColors.accentText,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                    const SizedBox(width: AppTokens.space4),
-                                    Text(
-                                      l10n.detailsDeductibleBadge,
-                                      style: AppTextStyles.xs.copyWith(
-                                        color: AppColors.accentText,
+                                  if (receipt.isRecurring) ...<Widget>[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppTokens.space8,
+                                        vertical: AppTokens.space4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.accent.withValues(
+                                          alpha: 0.15,
+                                        ),
+                                        borderRadius: AppTokens.borderSm,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: <Widget>[
+                                          Icon(
+                                            Icons.repeat_rounded,
+                                            size: 14,
+                                            color: AppColors.accentText,
+                                          ),
+                                          const SizedBox(
+                                            width: AppTokens.space4,
+                                          ),
+                                          Text(
+                                            l10n.recurringDetailsBadge(
+                                              receipt.recurringDay ??
+                                                  receipt.purchaseDate.day,
+                                            ),
+                                            style: AppTextStyles.xs.copyWith(
+                                              color: AppColors.accentText,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: AppColors.accentText,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: AppTokens.space8,
+                                          vertical: AppTokens.space4,
+                                        ),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      onPressed: () =>
+                                          context.push('/recurring'),
+                                      icon: const Icon(
+                                        Icons.open_in_new_rounded,
+                                        size: 14,
+                                      ),
+                                      label: Text(
+                                        l10n.recurringManageAction,
+                                        style: AppTextStyles.xs.copyWith(
+                                          color: AppColors.accentText,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                   ],
-                                ),
+                                ],
                               ),
                             ],
                           ],

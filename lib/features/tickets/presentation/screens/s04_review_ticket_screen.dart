@@ -329,6 +329,17 @@ class _ReviewTicketScreenState extends State<ReviewTicketScreen> {
                               label: l10n.reviewDateLabel,
                               controller: _dateController,
                               nestedInSurface: true,
+                              onChanged: (String val) {
+                                final DateTime? parsed = _parseStrictDate(
+                                  val,
+                                  isEn: l10n.localeName == 'en',
+                                );
+                                if (parsed != null) {
+                                  context
+                                      .read<TicketsCubit>()
+                                      .updateDraftDate(parsed);
+                                }
+                              },
                             ),
                           ),
                           const SizedBox(width: AppTokens.space8),
@@ -385,6 +396,40 @@ class _ReviewTicketScreenState extends State<ReviewTicketScreen> {
                               context
                                   .read<TicketsCubit>()
                                   .updateDraftDeductible(val);
+                            },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppTokens.space12),
+                      Material(
+                        color: AppColors.bg,
+                        borderRadius: AppTokens.borderSm,
+                        clipBehavior: Clip.antiAlias,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: AppTokens.borderSm,
+                            border: Border.all(color: AppColors.borderInput),
+                          ),
+                          child: SwitchListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppTokens.space12,
+                            ),
+                            activeThumbColor: AppColors.accentText,
+                            title: Text(
+                              l10n.reviewRecurringTitle,
+                              style: AppTextStyles.smMedium,
+                            ),
+                            subtitle: Text(
+                              l10n.reviewRecurringSubtitle(
+                                draft.purchaseDate.day,
+                              ),
+                              style: AppTextStyles.xs,
+                            ),
+                            value: draft.isRecurring,
+                            onChanged: (bool val) {
+                              context
+                                  .read<TicketsCubit>()
+                                  .updateDraftRecurring(val);
                             },
                           ),
                         ),

@@ -11,6 +11,7 @@ import '../../features/tickets/presentation/screens/s08_price_history_screen.dar
 import '../../features/tickets/presentation/screens/s09_budgets_screen.dart';
 import '../../features/tickets/presentation/screens/s10_settings_screen.dart';
 import '../../features/tickets/presentation/screens/s11_onboarding_screen.dart';
+import '../../features/tickets/presentation/screens/s12_recurring_expenses_screen.dart';
 import 'app_transitions.dart';
 
 GoRouter createAppRouter({String initialLocation = '/'}) {
@@ -138,6 +139,14 @@ GoRouter createAppRouter({String initialLocation = '/'}) {
             AppPageTransitions.fadeThrough(
           key: state.pageKey,
           child: const BudgetsScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/recurring',
+        pageBuilder: (BuildContext context, GoRouterState state) =>
+            AppPageTransitions.fadeThrough(
+          key: state.pageKey,
+          child: const RecurringExpensesScreen(),
         ),
       ),
       GoRoute(

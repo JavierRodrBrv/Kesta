@@ -8,6 +8,7 @@ import '../../../../core/error/failures.dart';
 import '../../../../core/network/connectivity_service.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../../domain/repositories/ticket_repository.dart';
+import '../../domain/usecases/build_recurring_series_usecase.dart';
 
 enum TicketsStatus { initial, loading, ready, scanningAi, saving, failure }
 
@@ -26,6 +27,7 @@ final class TicketsState extends Equatable {
     required this.selectedPeriod,
     required this.activePriceHistory,
     required this.budgets,
+    this.recurringSeries = const <RecurringExpenseEntity>[],
     required this.lastExportedCsv,
     required this.isOfflineSimulated,
     required this.hasGeminiKeyConfigured,
@@ -55,6 +57,7 @@ final class TicketsState extends Equatable {
       selectedPeriod: AnalyticsPeriod.month,
       activePriceHistory: null,
       budgets: <BudgetEntity>[],
+      recurringSeries: <RecurringExpenseEntity>[],
       lastExportedCsv: null,
       isOfflineSimulated: false,
       hasGeminiKeyConfigured: false,
@@ -74,6 +77,7 @@ final class TicketsState extends Equatable {
   final AnalyticsPeriod selectedPeriod;
   final ProductPriceHistory? activePriceHistory;
   final List<BudgetEntity> budgets;
+  final List<RecurringExpenseEntity> recurringSeries;
   final String? lastExportedCsv;
   final bool isOfflineSimulated;
   final bool hasGeminiKeyConfigured;
@@ -97,6 +101,7 @@ final class TicketsState extends Equatable {
     AnalyticsPeriod? selectedPeriod,
     ProductPriceHistory? activePriceHistory,
     List<BudgetEntity>? budgets,
+    List<RecurringExpenseEntity>? recurringSeries,
     String? lastExportedCsv,
     bool? isOfflineSimulated,
     bool? hasGeminiKeyConfigured,
@@ -122,6 +127,7 @@ final class TicketsState extends Equatable {
       selectedPeriod: selectedPeriod ?? this.selectedPeriod,
       activePriceHistory: activePriceHistory ?? this.activePriceHistory,
       budgets: budgets ?? this.budgets,
+      recurringSeries: recurringSeries ?? this.recurringSeries,
       lastExportedCsv: lastExportedCsv ?? this.lastExportedCsv,
       isOfflineSimulated: isOfflineSimulated ?? this.isOfflineSimulated,
       hasGeminiKeyConfigured:
@@ -146,6 +152,7 @@ final class TicketsState extends Equatable {
     selectedPeriod,
     activePriceHistory,
     budgets,
+    recurringSeries,
     lastExportedCsv,
     isOfflineSimulated,
     hasGeminiKeyConfigured,
@@ -158,11 +165,15 @@ final class TicketsCubit extends Cubit<TicketsState> {
   TicketsCubit(
     this._repository, {
     ConnectivityService? connectivityService,
+    BuildRecurringSeriesUseCase? buildRecurringSeriesUseCase,
   }) : _connectivity = connectivityService ?? DeviceConnectivityService(),
+       _buildRecurringSeries =
+           buildRecurringSeriesUseCase ?? const BuildRecurringSeriesUseCase(),
        super(TicketsState.initial());
 
   final TicketRepository _repository;
   final ConnectivityService _connectivity;
+  final BuildRecurringSeriesUseCase _buildRecurringSeries;
   StreamSubscription<bool>? _connectivitySub;
   Timer? _autoSyncTimer;
 
@@ -254,6 +265,7 @@ final class TicketsCubit extends Cubit<TicketsState> {
         }
       },
       (_) async {
+        await _repository.materializeRecurringReceipts();
         final Either<Failure, List<ReceiptEntity>> receiptsRes =
             await _repository.getReceipts();
         final Either<Failure, AnalyticsSummary> analyticsRes =
@@ -266,6 +278,8 @@ final class TicketsCubit extends Cubit<TicketsState> {
         if (isClosed) return;
         final List<ReceiptEntity> list =
             receiptsRes.getOrElse((_) => state.receipts);
+        final List<RecurringExpenseEntity> recurringSeries =
+            _buildRecurringSeries(list);
         final AnalyticsSummary? summary = analyticsRes.fold(
           (_) => state.analyticsSummary,
           (AnalyticsSummary s) => s,
@@ -284,6 +298,7 @@ final class TicketsCubit extends Cubit<TicketsState> {
             searchResults: list,
             analyticsSummary: summary,
             budgets: budgets,
+            recurringSeries: recurringSeries,
             selectedReceipt: refreshedSelected,
             clearSelectedReceipt: selectedId != null && refreshedSelected == null,
           ),
@@ -292,17 +307,19 @@ final class TicketsCubit extends Cubit<TicketsState> {
     );
   }
 
-  Future<void> initialize() async {
+  Future<void> initialize({DateTime? analyticsReferenceDate}) async {
     _ensureConnectivityListener();
     emit(state.copyWith(status: TicketsStatus.loading, clearError: true));
     final Either<Failure, UserProfile> userRes =
         await _repository.getCurrentUser();
+    await _repository.materializeRecurringReceipts();
     final Either<Failure, List<ReceiptEntity>> receiptsRes =
         await _repository.getReceipts();
     final Either<Failure, AnalyticsSummary> analyticsRes =
         await _repository.getAnalyticsSummary(
           state.selectedPeriod,
-          referenceDate: state.analyticsSummary?.referenceDate,
+          referenceDate:
+              analyticsReferenceDate ?? state.analyticsSummary?.referenceDate,
         );
     final Either<Failure, List<BudgetEntity>> budgetsRes =
         await _repository.getBudgets();
@@ -322,6 +339,8 @@ final class TicketsCubit extends Cubit<TicketsState> {
     final List<ReceiptEntity> list = receiptsRes.getOrElse(
       (_) => <ReceiptEntity>[],
     );
+    final List<RecurringExpenseEntity> recurringSeries =
+        _buildRecurringSeries(list);
     final AnalyticsSummary? summary = analyticsRes.fold(
       (_) => null,
       (AnalyticsSummary s) => s,
@@ -348,6 +367,7 @@ final class TicketsCubit extends Cubit<TicketsState> {
         clearSelectedReceipt: nextSelected == null,
         analyticsSummary: summary,
         budgets: budgets,
+        recurringSeries: recurringSeries,
         isOfflineSimulated: isOffline,
         hasGeminiKeyConfigured: hasKey,
       ),
@@ -699,7 +719,14 @@ final class TicketsCubit extends Cubit<TicketsState> {
   void updateDraftDate(DateTime date) {
     final ReceiptEntity? draft = state.activeDraft;
     if (draft == null) return;
-    emit(state.copyWith(activeDraft: draft.copyWith(purchaseDate: date)));
+    emit(
+      state.copyWith(
+        activeDraft: draft.copyWith(
+          purchaseDate: date,
+          recurringDay: draft.isRecurring ? date.day : draft.recurringDay,
+        ),
+      ),
+    );
   }
 
   void updateDraftMerchant(String merchant) {
@@ -727,6 +754,29 @@ final class TicketsCubit extends Cubit<TicketsState> {
     emit(
       state.copyWith(
         activeDraft: draft.copyWith(isDeductible: isDeductible),
+      ),
+    );
+  }
+
+  void updateDraftRecurring(bool isRecurring) {
+    final ReceiptEntity? draft = state.activeDraft;
+    if (draft == null) return;
+    final String? existingSeriesId =
+        (draft.recurringSeriesId ?? '').trim().isNotEmpty
+            ? draft.recurringSeriesId
+            : null;
+    emit(
+      state.copyWith(
+        activeDraft: draft.copyWith(
+          isRecurring: isRecurring,
+          recurringSeriesId: isRecurring
+              ? (existingSeriesId ?? draft.id)
+              : draft.recurringSeriesId,
+          recurringDay: isRecurring
+              ? draft.purchaseDate.day
+              : draft.recurringDay,
+          isRecurringActive: isRecurring,
+        ),
       ),
     );
   }
@@ -832,7 +882,12 @@ final class TicketsCubit extends Cubit<TicketsState> {
       },
       (ReceiptEntity saved) async {
         emit(state.copyWith(selectedReceipt: saved, clearDraft: true));
-        await initialize();
+        await initialize(
+          analyticsReferenceDate: DateTime(
+            saved.purchaseDate.year,
+            saved.purchaseDate.month,
+          ),
+        );
         return true;
       },
     );
@@ -942,6 +997,71 @@ final class TicketsCubit extends Cubit<TicketsState> {
     res.fold(
       (Failure f) => emit(state.copyWith(errorMessage: f.message, failure: f)),
       (List<BudgetEntity> list) => emit(state.copyWith(budgets: list)),
+    );
+  }
+
+  Future<bool> saveRecurringExpense({
+    String? seriesId,
+    required String merchantName,
+    required String categorySlug,
+    required int amountCents,
+    required int dayOfMonth,
+    required bool isDeductible,
+  }) async {
+    emit(state.copyWith(status: TicketsStatus.saving, clearError: true));
+    final Either<Failure, ReceiptEntity> result =
+        await _repository.upsertRecurringExpense(
+          seriesId: seriesId,
+          merchantName: merchantName,
+          categorySlug: categorySlug,
+          amountCents: amountCents,
+          dayOfMonth: dayOfMonth,
+          isDeductible: isDeductible,
+        );
+    return result.fold(
+      (Failure failure) {
+        emit(
+          state.copyWith(
+            status: TicketsStatus.failure,
+            errorMessage: failure.message,
+            failure: failure,
+          ),
+        );
+        return false;
+      },
+      (ReceiptEntity saved) async {
+        await initialize(
+          analyticsReferenceDate: DateTime(
+            saved.purchaseDate.year,
+            saved.purchaseDate.month,
+          ),
+        );
+        return true;
+      },
+    );
+  }
+
+  Future<void> toggleRecurringSeriesActive(
+    String seriesId,
+    bool isActive,
+  ) async {
+    final Either<Failure, void> result =
+        await _repository.setRecurringSeriesActive(
+          seriesId: seriesId,
+          isActive: isActive,
+        );
+    await result.fold(
+      (Failure failure) async {
+        emit(
+          state.copyWith(
+            errorMessage: failure.message,
+            failure: failure,
+          ),
+        );
+      },
+      (_) async {
+        await initialize();
+      },
     );
   }
 

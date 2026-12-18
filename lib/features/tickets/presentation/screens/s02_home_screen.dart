@@ -225,6 +225,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ),
                                     IconButton(
+                                      tooltip: l10n.recurringTooltip,
+                                      onPressed: () =>
+                                          context.push('/recurring'),
+                                      icon: Icon(
+                                        Icons.repeat_rounded,
+                                        color: AppColors.text,
+                                      ),
+                                    ),
+                                    IconButton(
                                       tooltip: l10n.homeSearchTooltip,
                                       onPressed: () =>
                                           context.push('/tickets/search'),
@@ -528,6 +537,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                     itemCount: r.items.length,
                                     paymentMethod: r.paymentMethod,
+                                    isRecurring: r.isRecurring,
                                     formattedTotal: formatCents(
                                       r.totalCents,
                                       currency: r.currency,

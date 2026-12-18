@@ -320,91 +320,82 @@ class _AddTicketModalContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = context.l10n;
-    return BlocBuilder<TicketsCubit, TicketsState>(
-      builder: (BuildContext context, TicketsState state) {
-        final int usedScans = state.receipts.length;
-        final String scansCountText = l10n.homeReceiptCount(usedScans);
-
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTokens.space20,
-              AppTokens.space12,
-              AppTokens.space20,
-              AppTokens.space24,
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.space20,
+          AppTokens.space12,
+          AppTokens.space20,
+          AppTokens.space24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            // Drag handle pill
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.borderInput,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                // Drag handle pill
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.borderInput,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space16),
+            const SizedBox(height: AppTokens.space16),
 
-                // Title
-                Text(
-                  l10n.addModalTitle,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.lg,
-                ),
-                const SizedBox(height: AppTokens.space4),
-                Text(
-                  l10n.addModalSubtitle,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.xs.copyWith(color: AppColors.textMuted),
-                ),
-                const SizedBox(height: AppTokens.space20),
-
-                // 1. Hacer foto (Lanza directamente DocumentScanner nativo de Google)
-                _AddTicketOptionTile(
-                  icon: Icons.camera_alt_rounded,
-                  title: l10n.addModalScanCamera,
-                  subtitle: l10n.addModalScanCameraDesc,
-                  highlightTag: scansCountText,
-                  highlightColor: AppColors.accentText,
-                  onTap: () => Navigator.of(context).pop(AddTicketAction.camera),
-                ),
-                const SizedBox(height: AppTokens.space12),
-
-                // 2. Importar archivo
-                _AddTicketOptionTile(
-                  icon: Icons.description_rounded,
-                  title: l10n.addModalImportFile,
-                  subtitle: l10n.addModalImportFileDesc,
-                  onTap: () => Navigator.of(context).pop(AddTicketAction.importFile),
-                ),
-                const SizedBox(height: AppTokens.space12),
-
-                // 3. Desde galería
-                _AddTicketOptionTile(
-                  icon: Icons.photo_library_rounded,
-                  title: l10n.addModalPickGallery,
-                  subtitle: l10n.addModalPickGalleryDesc,
-                  onTap: () => Navigator.of(context).pop(AddTicketAction.gallery),
-                ),
-                const SizedBox(height: AppTokens.space12),
-
-                // 4. Manual
-                _AddTicketOptionTile(
-                  icon: Icons.edit_note_rounded,
-                  title: l10n.addModalManualEntry,
-                  subtitle: l10n.addModalManualEntryDesc,
-                  onTap: () => Navigator.of(context).pop(AddTicketAction.manual),
-                ),
-              ],
+            // Title
+            Text(
+              l10n.addModalTitle,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.lg,
             ),
-          ),
-        );
-      },
+            const SizedBox(height: AppTokens.space4),
+            Text(
+              l10n.addModalSubtitle,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.xs.copyWith(color: AppColors.textMuted),
+            ),
+            const SizedBox(height: AppTokens.space20),
+
+            // 1. Hacer foto (Lanza directamente DocumentScanner nativo de Google)
+            _AddTicketOptionTile(
+              icon: Icons.camera_alt_rounded,
+              title: l10n.addModalScanCamera,
+              subtitle: l10n.addModalScanCameraDesc,
+              onTap: () => Navigator.of(context).pop(AddTicketAction.camera),
+            ),
+            const SizedBox(height: AppTokens.space12),
+
+            // 2. Importar archivo
+            _AddTicketOptionTile(
+              icon: Icons.description_rounded,
+              title: l10n.addModalImportFile,
+              subtitle: l10n.addModalImportFileDesc,
+              onTap: () => Navigator.of(context).pop(AddTicketAction.importFile),
+            ),
+            const SizedBox(height: AppTokens.space12),
+
+            // 3. Desde galería
+            _AddTicketOptionTile(
+              icon: Icons.photo_library_rounded,
+              title: l10n.addModalPickGallery,
+              subtitle: l10n.addModalPickGalleryDesc,
+              onTap: () => Navigator.of(context).pop(AddTicketAction.gallery),
+            ),
+            const SizedBox(height: AppTokens.space12),
+
+            // 4. Manual
+            _AddTicketOptionTile(
+              icon: Icons.edit_note_rounded,
+              title: l10n.addModalManualEntry,
+              subtitle: l10n.addModalManualEntryDesc,
+              onTap: () => Navigator.of(context).pop(AddTicketAction.manual),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -415,16 +406,12 @@ class _AddTicketOptionTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.highlightTag,
-    this.highlightColor,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final String? highlightTag;
-  final Color? highlightColor;
 
   @override
   Widget build(BuildContext context) {
@@ -459,7 +446,7 @@ class _AddTicketOptionTile extends StatelessWidget {
               ),
               const SizedBox(width: AppTokens.space16),
 
-              // Title, Subtitle, and Highlight
+              // Title and Subtitle
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -477,16 +464,6 @@ class _AddTicketOptionTile extends StatelessWidget {
                         color: AppColors.textMuted,
                       ),
                     ),
-                    if (highlightTag != null) ...<Widget>[
-                      const SizedBox(height: 4),
-                      Text(
-                        highlightTag!,
-                        style: AppTextStyles.xs.copyWith(
-                          color: highlightColor ?? AppColors.accentText,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

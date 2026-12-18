@@ -6,6 +6,7 @@ import '../../../../core/error/failures.dart';
 import '../../../../core/localization/l10n_extension.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../../domain/repositories/ticket_repository.dart';
+import '../../domain/usecases/materialize_recurring_receipts_usecase.dart';
 
 /// Persistent local repository backed by `SharedPreferences` on disk, with optional
 /// in-memory seed mode for deterministic tests (`useSeedData: true` by default in unit tests,
@@ -37,9 +38,12 @@ final class LocalMemoryTicketRepository implements TicketRepository {
       'kesta_local_budget_thresholds_v1';
   static const String _kAlertsPrefsKey = 'kesta_local_alerts_v1';
   static const String _kOfflinePrefsKey = 'kesta_local_offline_v1';
+  static const MaterializeRecurringReceiptsUseCase _materializer =
+      MaterializeRecurringReceiptsUseCase();
 
   late UserProfile _user;
   bool _isOfflineSimulated = false;
+  int _recurringSeriesSeq = 0;
 
   @override
   bool get isOfflineSimulated => _isOfflineSimulated;
@@ -65,6 +69,7 @@ final class LocalMemoryTicketRepository implements TicketRepository {
     'supermarket': 26000, // 260,00 €
     'shopping': 8000, // 80,00 €
     'restaurant': 11000, // 110,00 €
+    'other': 10000, // 100,00 €
   };
   final Map<String, int> _budgetThresholds = <String, int>{};
 
@@ -758,6 +763,7 @@ final class LocalMemoryTicketRepository implements TicketRepository {
         'supermarket': 26000,
         'shopping': 8000,
         'restaurant': 11000,
+        'other': 10000,
       });
     _budgetThresholds.clear();
     _priceAlerts.clear();
@@ -951,9 +957,20 @@ final class LocalMemoryTicketRepository implements TicketRepository {
       (int sum, ReceiptLineItem item) => sum + item.totalPriceCents,
     );
     final int finalTotal = recalculatedTotal < 0 ? 0 : recalculatedTotal;
+    final String? trimmedSeries = draft.recurringSeriesId?.trim();
+    final String? resolvedSeriesId = draft.isRecurring
+        ? ((trimmedSeries != null && trimmedSeries.isNotEmpty)
+            ? trimmedSeries
+            : _nextUniqueSeriesId(DateTime.now()))
+        : trimmedSeries;
+    final int? resolvedRecurringDay = draft.isRecurring
+        ? (draft.recurringDay ?? draft.purchaseDate.day).clamp(1, 31)
+        : draft.recurringDay;
     final ReceiptEntity saved = draft.copyWith(
       merchantName: draft.merchantName.trim(),
       totalCents: finalTotal,
+      recurringSeriesId: resolvedSeriesId,
+      recurringDay: resolvedRecurringDay,
     );
     final int existingIdx = _receipts.indexWhere(
       (ReceiptEntity r) => r.id == saved.id,
@@ -974,21 +991,7 @@ final class LocalMemoryTicketRepository implements TicketRepository {
     final int idx = _receipts.indexWhere((ReceiptEntity r) => r.id == oldId);
     if (idx < 0) return;
     final ReceiptEntity existing = _receipts[idx];
-    final ReceiptEntity replaced = ReceiptEntity(
-      id: newId,
-      merchantName: existing.merchantName,
-      categorySlug: existing.categorySlug,
-      categoryName: existing.categoryName,
-      purchaseDate: existing.purchaseDate,
-      totalCents: existing.totalCents,
-      currency: existing.currency,
-      items: existing.items,
-      taxBreakdown: existing.taxBreakdown,
-      isDeductible: existing.isDeductible,
-      paymentMethod: existing.paymentMethod,
-      imageLocalPath: existing.imageLocalPath,
-      imageStoragePath: existing.imageStoragePath,
-    );
+    final ReceiptEntity replaced = existing.copyWith(id: newId);
     _receipts.removeWhere((ReceiptEntity r) => r.id == newId);
     final int replaceIdx = _receipts.indexWhere(
       (ReceiptEntity r) => r.id == oldId,
@@ -1272,7 +1275,9 @@ final class LocalMemoryTicketRepository implements TicketRepository {
       (int s, ReceiptEntity r) => s + r.totalCents,
     );
     int spentForSlug(String slug) => monthlyReceipts
-        .where((ReceiptEntity r) => r.categorySlug == slug)
+        .where(
+          (ReceiptEntity r) => canonicalCategorySlug(r.categorySlug) == slug,
+        )
         .fold<int>(0, (int s, ReceiptEntity r) => s + r.totalCents);
 
     int thresholdFor(String slug) => _budgetThresholds[slug] ?? 80;
@@ -1333,6 +1338,14 @@ final class LocalMemoryTicketRepository implements TicketRepository {
         monthlyLimitCents: _budgetLimitsCents['health'] ?? 15000,
         currentSpentCents: spentForSlug('health'),
         alertThresholdPercent: thresholdFor('health'),
+      ),
+      BudgetEntity(
+        id: 'bdg-other',
+        categorySlug: 'other',
+        categoryLabel: 'Otros Gastos',
+        monthlyLimitCents: _budgetLimitsCents['other'] ?? 10000,
+        currentSpentCents: spentForSlug('other'),
+        alertThresholdPercent: thresholdFor('other'),
       ),
     ]);
   }
@@ -1399,5 +1412,278 @@ final class LocalMemoryTicketRepository implements TicketRepository {
       );
     }
     return Right<Failure, String>(buffer.toString());
+  }
+
+  String _nextUniqueSeriesId(DateTime refNow) {
+    final String base = 'rec-${refNow.millisecondsSinceEpoch}';
+    final bool exists = _receipts.any(
+      (ReceiptEntity r) => r.recurringSeriesId == base,
+    );
+    if (!exists) return base;
+    _recurringSeriesSeq += 1;
+    return '$base-$_recurringSeriesSeq';
+  }
+
+  String? _resolveReceiptSeriesId(ReceiptEntity receipt) {
+    final String trimmed = (receipt.recurringSeriesId ?? '').trim();
+    if (trimmed.isNotEmpty) return trimmed;
+    return receipt.isRecurring ? receipt.id : null;
+  }
+
+  @override
+  Future<Either<Failure, List<ReceiptEntity>>> materializeRecurringReceipts({
+    DateTime? now,
+  }) async {
+    try {
+      final List<ReceiptEntity> generated = _materializer(
+        receipts: List<ReceiptEntity>.unmodifiable(_receipts),
+        now: now,
+      );
+      if (generated.isEmpty) {
+        return const Right<Failure, List<ReceiptEntity>>(<ReceiptEntity>[]);
+      }
+
+      final List<ReceiptEntity> inserted = <ReceiptEntity>[];
+      for (final ReceiptEntity r in generated) {
+        final bool alreadyExists = _receipts.any(
+          (ReceiptEntity existing) =>
+              existing.id == r.id ||
+              (r.recurringSeriesId != null &&
+                  _resolveReceiptSeriesId(existing) == r.recurringSeriesId &&
+                  existing.purchaseDate.year == r.purchaseDate.year &&
+                  existing.purchaseDate.month == r.purchaseDate.month),
+        );
+        if (!alreadyExists) {
+          _receipts.add(r);
+          inserted.add(r);
+        }
+      }
+
+      if (inserted.isNotEmpty) {
+        _receipts.sort(
+          (ReceiptEntity a, ReceiptEntity b) =>
+              b.purchaseDate.compareTo(a.purchaseDate),
+        );
+        await _persistToDisk();
+      }
+      return Right<Failure, List<ReceiptEntity>>(inserted);
+    } catch (e) {
+      return Left<Failure, List<ReceiptEntity>>(
+        ServerFailure(e.toString(), AppErrorCode.unknown),
+      );
+    }
+  }
+
+  /// Updates the active flag of all local receipts belonging to [seriesId]
+  /// without triggering materialization (used by [SupabaseRestTicketRepository]
+  /// so cloud sync + materialization happen in a single coordinated step).
+  Future<Either<Failure, void>> updateRecurringSeriesActiveLocalOnly({
+    required String seriesId,
+    required bool isActive,
+  }) async {
+    final String cleanSeriesId = seriesId.trim();
+    if (cleanSeriesId.isEmpty) {
+      return const Left<Failure, void>(
+        NotFoundFailure(
+          'No se encontró la serie recurrente.',
+          code: AppErrorCode.receiptNotFound,
+        ),
+      );
+    }
+
+    bool matched = false;
+    for (int i = 0; i < _receipts.length; i++) {
+      final ReceiptEntity r = _receipts[i];
+      if (_resolveReceiptSeriesId(r) == cleanSeriesId) {
+        matched = true;
+        _receipts[i] = r.copyWith(
+          isRecurring: true,
+          recurringSeriesId: cleanSeriesId,
+          recurringDay: (r.recurringDay ?? r.purchaseDate.day).clamp(1, 31),
+          isRecurringActive: isActive,
+        );
+      }
+    }
+
+    if (!matched) {
+      return const Left<Failure, void>(
+        NotFoundFailure(
+          'No se encontró la serie recurrente.',
+          code: AppErrorCode.receiptNotFound,
+        ),
+      );
+    }
+
+    await _persistToDisk();
+    return const Right<Failure, void>(null);
+  }
+
+  @override
+  Future<Either<Failure, void>> setRecurringSeriesActive({
+    required String seriesId,
+    required bool isActive,
+  }) async {
+    final Either<Failure, void> updated =
+        await updateRecurringSeriesActiveLocalOnly(
+          seriesId: seriesId,
+          isActive: isActive,
+        );
+    if (updated.isLeft()) {
+      return updated;
+    }
+    if (isActive) {
+      await materializeRecurringReceipts();
+    }
+    return const Right<Failure, void>(null);
+  }
+
+  @override
+  Future<Either<Failure, ReceiptEntity>> upsertRecurringExpense({
+    String? seriesId,
+    required String merchantName,
+    required String categorySlug,
+    required int amountCents,
+    required int dayOfMonth,
+    required bool isDeductible,
+    DateTime? referenceNow,
+  }) async {
+    final String cleanMerchant = merchantName.trim();
+    if (cleanMerchant.isEmpty) {
+      return const Left<Failure, ReceiptEntity>(
+        ValidationFailure(
+          'El nombre del comercio es obligatorio.',
+          code: AppErrorCode.merchantRequired,
+        ),
+      );
+    }
+    if (amountCents <= 0) {
+      return const Left<Failure, ReceiptEntity>(
+        ValidationFailure(
+          'El importe mensual debe ser mayor que 0 €.',
+          code: AppErrorCode.budgetLimitInvalid,
+        ),
+      );
+    }
+
+    final int clampedDay = dayOfMonth.clamp(1, 31);
+    final DateTime refNow = referenceNow ?? DateTime.now();
+    final int lastDayOfMonth = DateTime(refNow.year, refNow.month + 1, 0).day;
+    final int safeDay = clampedDay > lastDayOfMonth ? lastDayOfMonth : clampedDay;
+    final DateTime targetDate = DateTime(refNow.year, refNow.month, safeDay);
+
+    final String slug = canonicalCategorySlug(categorySlug);
+    final String categoryName = categoryLabelForSlug(slug);
+    final String currency =
+        _user.defaultCurrency.isNotEmpty ? _user.defaultCurrency : 'EUR';
+    final String cleanSeriesId = (seriesId ?? '').trim();
+
+    if (cleanSeriesId.isEmpty) {
+      final String newSeriesId = _nextUniqueSeriesId(refNow);
+      final String monthStr = refNow.month.toString().padLeft(2, '0');
+      final String receiptId = 'rcp-rec-$newSeriesId-${refNow.year}-$monthStr';
+      final ReceiptEntity created = ReceiptEntity(
+        id: receiptId,
+        merchantName: cleanMerchant,
+        categorySlug: slug,
+        categoryName: categoryName,
+        purchaseDate: targetDate,
+        totalCents: amountCents,
+        currency: currency,
+        isDeductible: isDeductible,
+        isRecurring: true,
+        recurringSeriesId: newSeriesId,
+        recurringDay: clampedDay,
+        isRecurringActive: true,
+        taxBreakdown: const <TaxBreakdownLine>[],
+        items: <ReceiptLineItem>[
+          ReceiptLineItem(
+            id: '$receiptId-itm-1',
+            lineIndex: 1,
+            rawName: cleanMerchant,
+            normalizedName: normalizeProductName(cleanMerchant),
+            quantity: 1,
+            unitPriceCents: amountCents,
+            weightKg: 0,
+            pricePerKgCents: 0,
+            totalPriceCents: amountCents,
+          ),
+        ],
+      );
+      return saveVerifiedReceipt(created);
+    }
+
+    ReceiptEntity? currentMonthReceipt;
+    for (final ReceiptEntity r in _receipts) {
+      if (_resolveReceiptSeriesId(r) == cleanSeriesId &&
+          r.purchaseDate.year == refNow.year &&
+          r.purchaseDate.month == refNow.month) {
+        currentMonthReceipt = r;
+        break;
+      }
+    }
+
+    if (currentMonthReceipt != null) {
+      final String itemId = currentMonthReceipt.items.isNotEmpty
+          ? currentMonthReceipt.items.first.id
+          : '${currentMonthReceipt.id}-itm-1';
+      final ReceiptEntity updated = currentMonthReceipt.copyWith(
+        merchantName: cleanMerchant,
+        categorySlug: slug,
+        categoryName: categoryName,
+        purchaseDate: targetDate,
+        totalCents: amountCents,
+        isDeductible: isDeductible,
+        isRecurring: true,
+        recurringSeriesId: cleanSeriesId,
+        recurringDay: clampedDay,
+        isRecurringActive: true,
+        items: <ReceiptLineItem>[
+          ReceiptLineItem(
+            id: itemId,
+            lineIndex: 1,
+            rawName: cleanMerchant,
+            normalizedName: normalizeProductName(cleanMerchant),
+            quantity: 1,
+            unitPriceCents: amountCents,
+            weightKg: 0,
+            pricePerKgCents: 0,
+            totalPriceCents: amountCents,
+          ),
+        ],
+      );
+      return saveVerifiedReceipt(updated);
+    }
+
+    final String monthStr = refNow.month.toString().padLeft(2, '0');
+    final String receiptId = 'rcp-rec-$cleanSeriesId-${refNow.year}-$monthStr';
+    final ReceiptEntity nextOccurrence = ReceiptEntity(
+      id: receiptId,
+      merchantName: cleanMerchant,
+      categorySlug: slug,
+      categoryName: categoryName,
+      purchaseDate: targetDate,
+      totalCents: amountCents,
+      currency: currency,
+      isDeductible: isDeductible,
+      isRecurring: true,
+      recurringSeriesId: cleanSeriesId,
+      recurringDay: clampedDay,
+      isRecurringActive: true,
+      taxBreakdown: const <TaxBreakdownLine>[],
+      items: <ReceiptLineItem>[
+        ReceiptLineItem(
+          id: '$receiptId-itm-1',
+          lineIndex: 1,
+          rawName: cleanMerchant,
+          normalizedName: normalizeProductName(cleanMerchant),
+          quantity: 1,
+          unitPriceCents: amountCents,
+          weightKg: 0,
+          pricePerKgCents: 0,
+          totalPriceCents: amountCents,
+        ),
+      ],
+    );
+    return saveVerifiedReceipt(nextOccurrence);
   }
 }

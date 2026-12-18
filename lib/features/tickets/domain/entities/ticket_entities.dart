@@ -22,6 +22,40 @@ double _asDouble(dynamic v, [double fallback = 0.0]) {
   return fallback;
 }
 
+bool _asBool(dynamic v, [bool fallback = false]) {
+  if (v is bool) return v;
+  if (v is num) return v != 0;
+  if (v is String) {
+    final String normalized = v.trim().toLowerCase();
+    if (normalized == 'true' || normalized == '1') return true;
+    if (normalized == 'false' || normalized == '0') return false;
+  }
+  return fallback;
+}
+
+int? _asNullableDay(dynamic v) {
+  if (v == null) return null;
+  final int parsed = _asInt(v, -1);
+  return (parsed >= 1 && parsed <= 31) ? parsed : null;
+}
+
+/// Normalizes a category slug into one of the 7 canonical category slugs.
+String canonicalCategorySlug(String? slug) {
+  final String normalized = (slug ?? '').trim().toLowerCase();
+  return switch (normalized) {
+    'supermarket' ||
+    'restaurant' ||
+    'shopping' ||
+    'fuel' ||
+    'health' ||
+    'services' ||
+    'other' => normalized,
+    'transport' => 'fuel',
+    'entertainment' => 'other',
+    _ => 'other',
+  };
+}
+
 /// Formatter helper for integer cents -> localized currency string with thousands separator (e.g. 123456 -> "1.234,56 €").
 String formatCents(int cents, {String currency = 'EUR'}) {
   final bool isNegative = cents < 0;
@@ -222,6 +256,7 @@ final class ReceiptLineItem extends Equatable {
   };
 
   ReceiptLineItem copyWith({
+    String? id,
     int? lineIndex,
     String? rawName,
     String? normalizedName,
@@ -232,7 +267,7 @@ final class ReceiptLineItem extends Equatable {
     int? totalPriceCents,
   }) {
     return ReceiptLineItem(
-      id: id,
+      id: id ?? this.id,
       lineIndex: lineIndex ?? this.lineIndex,
       rawName: rawName ?? this.rawName,
       normalizedName: normalizedName ?? this.normalizedName,
@@ -259,7 +294,7 @@ final class ReceiptLineItem extends Equatable {
 }
 
 String categoryLabelForSlug(String slug) {
-  return switch (slug) {
+  return switch (canonicalCategorySlug(slug)) {
     'supermarket' => 'Supermercado',
     'restaurant' => 'Restaurantes y Cafés',
     'fuel' => 'Gasolinera y Transporte',
@@ -286,17 +321,22 @@ final class ReceiptEntity extends Equatable {
     this.paymentMethod = 'Tarjeta EC',
     this.imageLocalPath,
     this.imageStoragePath,
+    this.isRecurring = false,
+    this.recurringSeriesId,
+    this.recurringDay,
+    this.isRecurringActive = false,
   });
 
   factory ReceiptEntity.fromJson(Map<String, dynamic> json) {
     final dynamic rawCategory = json['categories'];
     final Map<String, dynamic>? categoryMap =
         rawCategory is Map<String, dynamic> ? rawCategory : null;
-    final String slug = (categoryMap?['slug'] ??
+    final String rawSlug = (categoryMap?['slug'] ??
             json['category_slug'] ??
             json['categorySlug'] ??
             'supermarket')
         .toString();
+    final String slug = canonicalCategorySlug(rawSlug);
     final String categoryName = (categoryMap?['name_es'] ??
             json['category_name'] ??
             json['categoryName'] ??
@@ -327,6 +367,13 @@ final class ReceiptEntity extends Equatable {
             a.lineIndex.compareTo(b.lineIndex),
       );
 
+    final String? rawSeriesId =
+        (json['recurring_series_id'] ?? json['recurringSeriesId'])
+            ?.toString()
+            .trim();
+    final String? recurringSeriesId =
+        (rawSeriesId != null && rawSeriesId.isNotEmpty) ? rawSeriesId : null;
+
     return ReceiptEntity(
       id: (json['id'] ?? 'rcp-${DateTime.now().millisecondsSinceEpoch}').toString(),
       merchantName: (json['merchant_name'] ?? json['merchantName'] ?? 'Comercio').toString(),
@@ -335,10 +382,16 @@ final class ReceiptEntity extends Equatable {
       purchaseDate: parsedDate,
       totalCents: _asInt(json['total_cents'] ?? json['totalCents']),
       currency: (json['currency'] ?? 'EUR').toString(),
-      isDeductible: (json['is_deductible'] ?? json['isDeductible'] ?? false) == true,
+      isDeductible: _asBool(json['is_deductible'] ?? json['isDeductible']),
       paymentMethod: (json['payment_method'] ?? json['paymentMethod'] ?? 'Tarjeta EC').toString(),
       imageLocalPath: (json['image_local_path'] ?? json['imageLocalPath'])?.toString(),
       imageStoragePath: (json['image_storage_path'] ?? json['imageStoragePath'])?.toString(),
+      isRecurring: _asBool(json['is_recurring'] ?? json['isRecurring']),
+      recurringSeriesId: recurringSeriesId,
+      recurringDay: _asNullableDay(json['recurring_day'] ?? json['recurringDay']),
+      isRecurringActive: _asBool(
+        json['is_recurring_active'] ?? json['isRecurringActive'],
+      ),
       taxBreakdown: rawTaxes
           .whereType<Map<String, dynamic>>()
           .map(TaxBreakdownLine.fromJson)
@@ -360,6 +413,10 @@ final class ReceiptEntity extends Equatable {
   final String paymentMethod;
   final String? imageLocalPath;
   final String? imageStoragePath;
+  final bool isRecurring;
+  final String? recurringSeriesId;
+  final int? recurringDay;
+  final bool isRecurringActive;
 
   String get formattedDate => formattedDateForLocale('es');
 
@@ -418,11 +475,16 @@ final class ReceiptEntity extends Equatable {
     'payment_method': paymentMethod,
     'image_local_path': imageLocalPath,
     'image_storage_path': imageStoragePath,
+    'is_recurring': isRecurring,
+    'recurring_series_id': recurringSeriesId,
+    'recurring_day': recurringDay,
+    'is_recurring_active': isRecurringActive,
     'tax_breakdown': taxBreakdown.map((TaxBreakdownLine t) => t.toJson()).toList(),
     'items': items.map((ReceiptLineItem i) => i.toJson()).toList(),
   };
 
   ReceiptEntity copyWith({
+    String? id,
     String? merchantName,
     String? categorySlug,
     String? categoryName,
@@ -435,9 +497,14 @@ final class ReceiptEntity extends Equatable {
     String? paymentMethod,
     String? imageLocalPath,
     String? imageStoragePath,
+    bool clearImages = false,
+    bool? isRecurring,
+    String? recurringSeriesId,
+    int? recurringDay,
+    bool? isRecurringActive,
   }) {
     return ReceiptEntity(
-      id: id,
+      id: id ?? this.id,
       merchantName: merchantName ?? this.merchantName,
       categorySlug: categorySlug ?? this.categorySlug,
       categoryName: categoryName ?? this.categoryName,
@@ -448,8 +515,13 @@ final class ReceiptEntity extends Equatable {
       taxBreakdown: taxBreakdown ?? this.taxBreakdown,
       isDeductible: isDeductible ?? this.isDeductible,
       paymentMethod: paymentMethod ?? this.paymentMethod,
-      imageLocalPath: imageLocalPath ?? this.imageLocalPath,
-      imageStoragePath: imageStoragePath ?? this.imageStoragePath,
+      imageLocalPath: clearImages ? null : (imageLocalPath ?? this.imageLocalPath),
+      imageStoragePath:
+          clearImages ? null : (imageStoragePath ?? this.imageStoragePath),
+      isRecurring: isRecurring ?? this.isRecurring,
+      recurringSeriesId: recurringSeriesId ?? this.recurringSeriesId,
+      recurringDay: recurringDay ?? this.recurringDay,
+      isRecurringActive: isRecurringActive ?? this.isRecurringActive,
     );
   }
 
@@ -468,6 +540,162 @@ final class ReceiptEntity extends Equatable {
     paymentMethod,
     imageLocalPath,
     imageStoragePath,
+    isRecurring,
+    recurringSeriesId,
+    recurringDay,
+    isRecurringActive,
+  ];
+}
+
+final class RecurringExpenseEntity extends Equatable {
+  const RecurringExpenseEntity({
+    required this.seriesId,
+    required this.merchantName,
+    required this.categorySlug,
+    required this.categoryName,
+    required this.amountCents,
+    required this.currency,
+    required this.dayOfMonth,
+    required this.isDeductible,
+    required this.isActive,
+    required this.lastOccurrenceDate,
+    required this.latestReceiptId,
+    required this.occurrenceCount,
+  });
+
+  factory RecurringExpenseEntity.fromSeries({
+    required String seriesId,
+    required ReceiptEntity latest,
+    required int occurrenceCount,
+  }) {
+    final String slug = canonicalCategorySlug(latest.categorySlug);
+    return RecurringExpenseEntity(
+      seriesId: seriesId,
+      merchantName: latest.merchantName,
+      categorySlug: slug,
+      categoryName: latest.categoryName.trim().isNotEmpty
+          ? latest.categoryName
+          : categoryLabelForSlug(slug),
+      amountCents: latest.totalCents,
+      currency: latest.currency,
+      dayOfMonth: (latest.recurringDay ?? latest.purchaseDate.day).clamp(1, 31),
+      isDeductible: latest.isDeductible,
+      isActive: latest.isRecurringActive,
+      lastOccurrenceDate: latest.purchaseDate,
+      latestReceiptId: latest.id,
+      occurrenceCount: occurrenceCount,
+    );
+  }
+
+  factory RecurringExpenseEntity.fromJson(Map<String, dynamic> json) {
+    final String slug = canonicalCategorySlug(
+      (json['category_slug'] ?? json['categorySlug'] ?? 'other').toString(),
+    );
+    final DateTime parsedDate = DateTime.tryParse(
+          (json['last_occurrence_date'] ?? json['lastOccurrenceDate'] ?? '')
+              .toString(),
+        ) ??
+        DateTime.now();
+    return RecurringExpenseEntity(
+      seriesId: (json['series_id'] ?? json['seriesId'] ?? '').toString(),
+      merchantName:
+          (json['merchant_name'] ?? json['merchantName'] ?? 'Comercio')
+              .toString(),
+      categorySlug: slug,
+      categoryName: (json['category_name'] ??
+              json['categoryName'] ??
+              categoryLabelForSlug(slug))
+          .toString(),
+      amountCents: _asInt(json['amount_cents'] ?? json['amountCents']),
+      currency: (json['currency'] ?? 'EUR').toString(),
+      dayOfMonth: _asInt(json['day_of_month'] ?? json['dayOfMonth'], 1).clamp(1, 31),
+      isDeductible: _asBool(json['is_deductible'] ?? json['isDeductible']),
+      isActive: _asBool(json['is_active'] ?? json['isActive'], true),
+      lastOccurrenceDate: parsedDate,
+      latestReceiptId:
+          (json['latest_receipt_id'] ?? json['latestReceiptId'] ?? '').toString(),
+      occurrenceCount:
+          _asInt(json['occurrence_count'] ?? json['occurrenceCount'], 1),
+    );
+  }
+
+  final String seriesId;
+  final String merchantName;
+  final String categorySlug;
+  final String categoryName;
+  final int amountCents;
+  final String currency;
+  final int dayOfMonth;
+  final bool isDeductible;
+  final bool isActive;
+  final DateTime lastOccurrenceDate;
+  final String latestReceiptId;
+  final int occurrenceCount;
+
+  String get isoLastOccurrenceDate =>
+      '${lastOccurrenceDate.year.toString().padLeft(4, '0')}-'
+      '${lastOccurrenceDate.month.toString().padLeft(2, '0')}-'
+      '${lastOccurrenceDate.day.toString().padLeft(2, '0')}';
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'series_id': seriesId,
+    'merchant_name': merchantName,
+    'category_slug': categorySlug,
+    'category_name': categoryName,
+    'amount_cents': amountCents,
+    'currency': currency,
+    'day_of_month': dayOfMonth,
+    'is_deductible': isDeductible,
+    'is_active': isActive,
+    'last_occurrence_date': isoLastOccurrenceDate,
+    'latest_receipt_id': latestReceiptId,
+    'occurrence_count': occurrenceCount,
+  };
+
+  RecurringExpenseEntity copyWith({
+    String? seriesId,
+    String? merchantName,
+    String? categorySlug,
+    String? categoryName,
+    int? amountCents,
+    String? currency,
+    int? dayOfMonth,
+    bool? isDeductible,
+    bool? isActive,
+    DateTime? lastOccurrenceDate,
+    String? latestReceiptId,
+    int? occurrenceCount,
+  }) {
+    return RecurringExpenseEntity(
+      seriesId: seriesId ?? this.seriesId,
+      merchantName: merchantName ?? this.merchantName,
+      categorySlug: categorySlug ?? this.categorySlug,
+      categoryName: categoryName ?? this.categoryName,
+      amountCents: amountCents ?? this.amountCents,
+      currency: currency ?? this.currency,
+      dayOfMonth: dayOfMonth ?? this.dayOfMonth,
+      isDeductible: isDeductible ?? this.isDeductible,
+      isActive: isActive ?? this.isActive,
+      lastOccurrenceDate: lastOccurrenceDate ?? this.lastOccurrenceDate,
+      latestReceiptId: latestReceiptId ?? this.latestReceiptId,
+      occurrenceCount: occurrenceCount ?? this.occurrenceCount,
+    );
+  }
+
+  @override
+  List<Object?> get props => <Object?>[
+    seriesId,
+    merchantName,
+    categorySlug,
+    categoryName,
+    amountCents,
+    currency,
+    dayOfMonth,
+    isDeductible,
+    isActive,
+    lastOccurrenceDate,
+    latestReceiptId,
+    occurrenceCount,
   ];
 }
 

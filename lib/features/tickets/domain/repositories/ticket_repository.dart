@@ -101,4 +101,23 @@ Future<Either<Failure, ReceiptEntity>> extractReceiptWithAi({
   });
 
   Future<Either<Failure, List<ReceiptEntity>>> loadDemoSampleReceipts();
+
+  Future<Either<Failure, List<ReceiptEntity>>> materializeRecurringReceipts({
+    DateTime? now,
+  });
+
+  Future<Either<Failure, void>> setRecurringSeriesActive({
+    required String seriesId,
+    required bool isActive,
+  });
+
+  Future<Either<Failure, ReceiptEntity>> upsertRecurringExpense({
+    String? seriesId,
+    required String merchantName,
+    required String categorySlug,
+    required int amountCents,
+    required int dayOfMonth,
+    required bool isDeductible,
+    DateTime? referenceNow,
+  });
 }

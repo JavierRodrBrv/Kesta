@@ -414,5 +414,76 @@
   "onboardingSlide4Desc": "Mark expenses as tax-deductible, track monthly limits and export clean CSV books.",
   "onboardingSlide4Scene1": "1 · Mark deductible",
   "onboardingSlide4Scene2": "2 · Budget updated",
-  "onboardingSlide4Scene3": "3 · VAT CSV ready"
+  "onboardingSlide4Scene3": "3 · VAT CSV ready",
+
+  "recurringTitle": "Recurring Expenses",
+  "recurringTooltip": "Recurring expenses",
+  "recurringAddTooltip": "Add recurring expense",
+  "recurringAddAction": "Add recurring expense",
+  "recurringMonthlyTotalLabel": "Fixed monthly total",
+  "recurringActiveCount": "{count, plural, =0{No active expenses} =1{1 active expense} other{{count} active expenses}}",
+  "@recurringActiveCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "recurringEmptyTitle": "No recurring expenses",
+  "recurringEmptySubtitle": "Add your subscriptions, rent, or fixed bills to record them automatically every month.",
+  "recurringDayOfMonthSubtitle": "Recorded on day {day} of each month",
+  "@recurringDayOfMonthSubtitle": {
+    "placeholders": {
+      "day": { "type": "int" }
+    }
+  },
+  "recurringPausedSubtitle": "Paused · Day {day} of each month",
+  "@recurringPausedSubtitle": {
+    "placeholders": {
+      "day": { "type": "int" }
+    }
+  },
+  "recurringEditTooltip": "Edit {name}",
+  "@recurringEditTooltip": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "recurringToggleTooltip": "Toggle {name} active state",
+  "@recurringToggleTooltip": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "recurringCreateDialogTitle": "New recurring expense",
+  "recurringEditDialogTitle": "Edit recurring expense",
+  "recurringNameLabel": "Expense name",
+  "recurringNameHint": "e.g. Rent, Gym, Internet...",
+  "recurringAmountLabel": "Monthly amount ({currency})",
+  "@recurringAmountLabel": {
+    "placeholders": {
+      "currency": { "type": "String" }
+    }
+  },
+  "recurringDayLabel": "Billing day (1-31)",
+  "recurringDeductibleLabel": "Tax-deductible",
+  "recurringDeductibleSubtitle": "Include when exporting deductible receipts",
+  "recurringEditNote": "Changes will apply starting this month without altering past months.",
+  "recurringErrNameEmpty": "Please enter a name for the expense.",
+  "recurringErrAmountInvalid": "Enter an amount greater than 0.",
+  "recurringErrDayInvalid": "Enter a valid day between 1 and 31.",
+  "recurringSaveError": "Could not save the recurring expense.",
+  "recurringBadgeShort": "Fixed",
+  "reviewRecurringTitle": "Monthly recurring expense",
+  "reviewRecurringSubtitle": "Will be recorded automatically on day {day} of each month",
+  "@reviewRecurringSubtitle": {
+    "placeholders": {
+      "day": { "type": "int" }
+    }
+  },
+  "recurringDetailsBadge": "Monthly recurring · Day {day}",
+  "@recurringDetailsBadge": {
+    "placeholders": {
+      "day": { "type": "int" }
+    }
+  },
+  "recurringManageAction": "Manage recurring"
 }

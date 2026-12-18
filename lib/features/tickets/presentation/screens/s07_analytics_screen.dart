@@ -164,7 +164,15 @@ class AnalyticsScreen extends StatelessWidget {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: <Widget>[
-                                    const SizedBox(width: 40),
+                                    IconButton(
+                                      tooltip: l10n.recurringTooltip,
+                                      onPressed: () =>
+                                          context.push('/recurring'),
+                                      icon: Icon(
+                                        Icons.repeat_rounded,
+                                        color: AppColors.accentText,
+                                      ),
+                                    ),
                                     Text(
                                       l10n.analyticsTitle,
                                       style: AppTextStyles.baseSemiBold,
@@ -320,6 +328,21 @@ class AnalyticsScreen extends StatelessWidget {
                                     ),
                                   ),
                                 ),
+                                if (state.recurringSeries.any(
+                                  (RecurringExpenseEntity s) => s.isActive,
+                                )) ...<Widget>[
+                                  const SizedBox(height: AppTokens.space12),
+                                  _RecurringAnalyticsCard(
+                                    activeSeries: state.recurringSeries
+                                        .where(
+                                          (RecurringExpenseEntity s) =>
+                                              s.isActive,
+                                        )
+                                        .toList(),
+                                    currency: state.user.defaultCurrency,
+                                    onTap: () => context.push('/recurring'),
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -707,6 +730,97 @@ class AnalyticsScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _RecurringAnalyticsCard extends StatelessWidget {
+  const _RecurringAnalyticsCard({
+    required this.activeSeries,
+    required this.currency,
+    required this.onTap,
+  });
+
+  final List<RecurringExpenseEntity> activeSeries;
+  final String currency;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = context.l10n;
+    final int monthlyTotalCents = activeSeries.fold<int>(
+      0,
+      (int sum, RecurringExpenseEntity s) => sum + s.amountCents,
+    );
+    return TactilePress(
+      pressedScale: 0.98,
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: AppTokens.borderLg,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.space16,
+              vertical: AppTokens.space12,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: AppTokens.borderLg,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.14),
+                    borderRadius: AppTokens.borderSm,
+                  ),
+                  child: Icon(
+                    Icons.repeat_rounded,
+                    size: 18,
+                    color: AppColors.accentText,
+                  ),
+                ),
+                const SizedBox(width: AppTokens.space12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        l10n.recurringMonthlyTotalLabel,
+                        style: AppTextStyles.smMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.recurringActiveCount(activeSeries.length),
+                        style: AppTextStyles.xs,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppTokens.space8),
+                Text(
+                  formatCents(monthlyTotalCents, currency: currency),
+                  style: AppTextStyles.amountAccent,
+                ),
+                const SizedBox(width: AppTokens.space4),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: AppColors.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -735,6 +735,7 @@ class ReceiptSummaryCard extends StatelessWidget {
     this.categoryName,
     this.itemCount,
     this.paymentMethod,
+    this.isRecurring = false,
     this.onLongPress,
     super.key,
   });
@@ -747,6 +748,7 @@ class ReceiptSummaryCard extends StatelessWidget {
   final String? categoryName;
   final int? itemCount;
   final String? paymentMethod;
+  final bool isRecurring;
   final VoidCallback? onLongPress;
 
   @override
@@ -761,7 +763,9 @@ class ReceiptSummaryCard extends StatelessWidget {
       pressedScale: 0.98,
       child: Semantics(
         button: true,
-        label: '$merchantName, $categoryLabel, $formattedDate, $formattedTotal',
+        label: isRecurring
+            ? '$merchantName, ${l10n.recurringBadgeShort}, $categoryLabel, $formattedDate, $formattedTotal'
+            : '$merchantName, $categoryLabel, $formattedDate, $formattedTotal',
         child: Material(
           color: AppColors.surface,
           borderRadius: AppTokens.borderMd,
@@ -789,11 +793,50 @@ class ReceiptSummaryCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          merchantName,
-                          style: AppTextStyles.baseSemiBold,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        Row(
+                          children: <Widget>[
+                            Flexible(
+                              child: Text(
+                                merchantName,
+                                style: AppTextStyles.baseSemiBold,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (isRecurring) ...<Widget>[
+                              const SizedBox(width: AppTokens.space8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppTokens.space8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accent.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  borderRadius: AppTokens.borderPill,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    Icon(
+                                      Icons.repeat_rounded,
+                                      size: 12,
+                                      color: AppColors.accentText,
+                                    ),
+                                    const SizedBox(width: AppTokens.space4),
+                                    Text(
+                                      l10n.recurringBadgeShort,
+                                      style: AppTextStyles.xs.copyWith(
+                                        color: AppColors.accentText,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                         const SizedBox(height: AppTokens.space4),
                         Text(

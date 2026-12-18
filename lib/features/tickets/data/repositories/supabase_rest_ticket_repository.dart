@@ -157,6 +157,75 @@ final class SupabaseRestTicketRepository implements TicketRepository {
     return null;
   }
 
+  String _receiptFingerprint(ReceiptEntity receipt) {
+    final String? seriesId = receipt.recurringSeriesId?.trim();
+    if (receipt.isRecurring && seriesId != null && seriesId.isNotEmpty) {
+      final String month = receipt.purchaseDate.month.toString().padLeft(2, '0');
+      return 'recurring_${seriesId}_${receipt.purchaseDate.year}_$month';
+    }
+    return '${receipt.merchantName.toLowerCase()}_${receipt.isoDate}_${receipt.totalCents}_${receipt.id}';
+  }
+
+  Map<String, dynamic> _buildSaveReceiptRpcBody(
+    ReceiptEntity receipt, {
+    String? imageStoragePathOverride,
+    bool includeExistingUuid = true,
+  }) {
+    final String? seriesId = receipt.recurringSeriesId?.trim();
+    return <String, dynamic>{
+      'p_merchant_name': receipt.merchantName,
+      'p_purchase_date': receipt.isoDate,
+      'p_category_id': null,
+      'p_currency': receipt.currency,
+      'p_total_cents': receipt.totalCents,
+      'p_tax_breakdown': receipt.taxBreakdown
+          .map((TaxBreakdownLine t) => t.toJson())
+          .toList(),
+      'p_receipt_fingerprint': _receiptFingerprint(receipt),
+      'p_is_deductible': receipt.isDeductible,
+      'p_items': receipt.items
+          .map((ReceiptLineItem i) => i.toJson())
+          .toList(),
+      'p_image_storage_path':
+          imageStoragePathOverride ?? receipt.imageStoragePath,
+      'p_category_slug': canonicalCategorySlug(receipt.categorySlug),
+      'p_receipt_id':
+          includeExistingUuid && _isUuid(receipt.id) ? receipt.id : null,
+      'p_is_recurring': receipt.isRecurring,
+      'p_recurring_series_id':
+          (seriesId != null && seriesId.isNotEmpty) ? seriesId : null,
+      'p_recurring_day': receipt.recurringDay,
+      'p_is_recurring_active': receipt.isRecurringActive,
+    };
+  }
+
+  Future<ReceiptEntity> _uploadReceiptToCloud(
+    ReceiptEntity receipt, {
+    String? imageStoragePathOverride,
+    bool includeExistingUuid = true,
+  }) async {
+    final Uri rpcUri = Uri.parse(
+      '$_supabaseUrl/rest/v1/rpc/save_verified_receipt',
+    );
+    final Map<String, dynamic>? rpcResp = await _requestJson(
+      'POST',
+      rpcUri,
+      body: _buildSaveReceiptRpcBody(
+        receipt,
+        imageStoragePathOverride: imageStoragePathOverride,
+        includeExistingUuid: includeExistingUuid,
+      ),
+    );
+    final String? cloudId = _extractReceiptIdFromRpc(rpcResp);
+    if (cloudId != null && cloudId.isNotEmpty && cloudId != receipt.id) {
+      await _localCache.replaceReceiptId(receipt.id, cloudId);
+      final Either<Failure, ReceiptEntity> refreshed =
+          await _localCache.getReceiptById(cloudId);
+      return refreshed.getOrElse((_) => receipt.copyWith(id: cloudId));
+    }
+    return receipt;
+  }
+
   Future<Map<String, dynamic>?> _requestJson(
     String method,
     Uri uri, {
@@ -296,42 +365,18 @@ final class SupabaseRestTicketRepository implements TicketRepository {
       for (final ReceiptEntity localR in localList) {
         if (!cloudIds.contains(localR.id) && !_isUuid(localR.id)) {
           try {
-            final Uri rpcUri = Uri.parse(
-              '$_supabaseUrl/rest/v1/rpc/save_verified_receipt',
+            final ReceiptEntity uploaded = await _uploadReceiptToCloud(
+              localR,
+              includeExistingUuid: false,
             );
-            final Map<String, dynamic>? rpcResp = await _requestJson(
-              'POST',
-              rpcUri,
-              body: <String, dynamic>{
-                'p_merchant_name': localR.merchantName,
-                'p_purchase_date': localR.isoDate,
-                'p_category_id': null,
-                'p_currency': localR.currency,
-                'p_total_cents': localR.totalCents,
-                'p_tax_breakdown': localR.taxBreakdown
-                    .map((TaxBreakdownLine t) => t.toJson())
-                    .toList(),
-                'p_receipt_fingerprint':
-                    '${localR.merchantName.toLowerCase()}_${localR.isoDate}_${localR.totalCents}_${localR.id}',
-                'p_is_deductible': localR.isDeductible,
-                'p_items': localR.items
-                    .map((ReceiptLineItem i) => i.toJson())
-                    .toList(),
-                'p_image_storage_path': localR.imageStoragePath,
-                'p_category_slug': localR.categorySlug,
-                'p_receipt_id': null,
-              },
+            final int existingCloudIdx = cloudReceipts.indexWhere(
+              (ReceiptEntity r) => r.id == uploaded.id,
             );
-            final String? cloudId = _extractReceiptIdFromRpc(rpcResp);
-            if (cloudId != null &&
-                cloudId.isNotEmpty &&
-                cloudId != localR.id) {
-              await _localCache.replaceReceiptId(localR.id, cloudId);
-              final Either<Failure, ReceiptEntity> refreshed =
-                  await _localCache.getReceiptById(cloudId);
-              cloudReceipts.add(refreshed.getOrElse((_) => localR));
+            if (existingCloudIdx >= 0) {
+              cloudReceipts[existingCloudIdx] = uploaded;
             } else {
-              cloudReceipts.add(localR);
+              cloudReceipts.add(uploaded);
+              cloudIds.add(uploaded.id);
             }
           } catch (e) {
             stillUnsynced.add(localR);
@@ -1124,39 +1169,10 @@ final class SupabaseRestTicketRepository implements TicketRepository {
 
     if (isCloudConfigured && _accessToken != null && !isOfflineSimulated) {
       try {
-        final Uri rpcUri = Uri.parse(
-          '$_supabaseUrl/rest/v1/rpc/save_verified_receipt',
+        saved = await _uploadReceiptToCloud(
+          saved,
+          imageStoragePathOverride: storagePath,
         );
-        final Map<String, dynamic>? rpcResp = await _requestJson(
-          'POST',
-          rpcUri,
-          body: <String, dynamic>{
-            'p_merchant_name': saved.merchantName,
-            'p_purchase_date': saved.isoDate,
-            'p_category_id': null,
-            'p_currency': saved.currency,
-            'p_total_cents': saved.totalCents,
-            'p_tax_breakdown': saved.taxBreakdown
-                .map((TaxBreakdownLine t) => t.toJson())
-                .toList(),
-            'p_receipt_fingerprint':
-                '${saved.merchantName.toLowerCase()}_${saved.isoDate}_${saved.totalCents}_${saved.id}',
-            'p_is_deductible': saved.isDeductible,
-            'p_items': saved.items
-                .map((ReceiptLineItem i) => i.toJson())
-                .toList(),
-            'p_image_storage_path': storagePath,
-            'p_category_slug': saved.categorySlug,
-            'p_receipt_id': _isUuid(saved.id) ? saved.id : null,
-          },
-        );
-        final String? cloudId = _extractReceiptIdFromRpc(rpcResp);
-        if (cloudId != null && cloudId.isNotEmpty && cloudId != saved.id) {
-          await _localCache.replaceReceiptId(saved.id, cloudId);
-          final Either<Failure, ReceiptEntity> refreshed =
-              await _localCache.getReceiptById(cloudId);
-          saved = refreshed.getOrElse((_) => saved);
-        }
       } catch (e) {
         debugPrint(
           '[TicketRepo] Error guardando ticket en Supabase (conservado en caché local): $e',
@@ -1222,4 +1238,117 @@ final class SupabaseRestTicketRepository implements TicketRepository {
   @override
   Future<Either<Failure, List<ReceiptEntity>>> loadDemoSampleReceipts() =>
       _localCache.loadDemoSampleReceipts();
+
+  @override
+  Future<Either<Failure, List<ReceiptEntity>>> materializeRecurringReceipts({
+    DateTime? now,
+  }) async {
+    final Either<Failure, List<ReceiptEntity>> localRes =
+        await _localCache.materializeRecurringReceipts(now: now);
+    if (localRes.isLeft()) {
+      return localRes;
+    }
+
+    final List<ReceiptEntity> generated =
+        localRes.getOrElse((_) => <ReceiptEntity>[]);
+    if (generated.isEmpty ||
+        !isCloudConfigured ||
+        _accessToken == null ||
+        isOfflineSimulated) {
+      return Right<Failure, List<ReceiptEntity>>(generated);
+    }
+
+    final List<ReceiptEntity> synced = <ReceiptEntity>[];
+    for (final ReceiptEntity receipt in generated) {
+      try {
+        final ReceiptEntity uploaded = await _uploadReceiptToCloud(
+          receipt,
+          includeExistingUuid: false,
+        );
+        synced.add(uploaded);
+      } catch (e) {
+        synced.add(receipt);
+        debugPrint(
+          '[TicketRepo] Error subiendo ocurrencia recurrente a Supabase (conservada en local): $e',
+        );
+      }
+    }
+    return Right<Failure, List<ReceiptEntity>>(synced);
+  }
+
+  @override
+  Future<Either<Failure, void>> setRecurringSeriesActive({
+    required String seriesId,
+    required bool isActive,
+  }) async {
+    final Either<Failure, void> localRes = await _localCache
+        .updateRecurringSeriesActiveLocalOnly(
+          seriesId: seriesId,
+          isActive: isActive,
+        );
+    if (localRes.isLeft()) {
+      return localRes;
+    }
+
+    if (isCloudConfigured && _accessToken != null && !isOfflineSimulated) {
+      try {
+        final Uri uri = Uri.parse(
+          '$_supabaseUrl/rest/v1/receipts?recurring_series_id=eq.${Uri.encodeQueryComponent(seriesId.trim())}',
+        );
+        await _requestJson(
+          'PATCH',
+          uri,
+          body: <String, dynamic>{'is_recurring_active': isActive},
+          extraHeaders: const <String, String>{'Prefer': 'return=minimal'},
+        );
+      } catch (e) {
+        debugPrint(
+          '[TicketRepo] Error actualizando estado recurrente en Supabase (conservado en local): $e',
+        );
+      }
+    }
+
+    if (isActive) {
+      await materializeRecurringReceipts();
+    }
+    return const Right<Failure, void>(null);
+  }
+
+  @override
+  Future<Either<Failure, ReceiptEntity>> upsertRecurringExpense({
+    String? seriesId,
+    required String merchantName,
+    required String categorySlug,
+    required int amountCents,
+    required int dayOfMonth,
+    required bool isDeductible,
+    DateTime? referenceNow,
+  }) async {
+    final Either<Failure, ReceiptEntity> localRes = await _localCache
+        .upsertRecurringExpense(
+          seriesId: seriesId,
+          merchantName: merchantName,
+          categorySlug: categorySlug,
+          amountCents: amountCents,
+          dayOfMonth: dayOfMonth,
+          isDeductible: isDeductible,
+          referenceNow: referenceNow,
+        );
+    return localRes.fold(
+      (Failure failure) async => Left<Failure, ReceiptEntity>(failure),
+      (ReceiptEntity localSaved) async {
+        ReceiptEntity saved = localSaved;
+        if (isCloudConfigured && _accessToken != null && !isOfflineSimulated) {
+          try {
+            saved = await _uploadReceiptToCloud(localSaved);
+          } catch (e) {
+            debugPrint(
+              '[TicketRepo] Error sincronizando gasto recurrente en Supabase (conservado en local): $e',
+            );
+          }
+        }
+        return Right<Failure, ReceiptEntity>(saved);
+      },
+    );
+  }
 }
