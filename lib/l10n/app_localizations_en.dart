@@ -1190,4 +1190,57 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recurringManageAction => 'Manage recurring';
+
+  @override
+  String get updateAvailableTitle => 'New update available';
+
+  @override
+  String updateVersionTransition(String current, String latest) {
+    return 'v$current → v$latest';
+  }
+
+  @override
+  String get updateReleaseNotesLabel => 'What\'s new';
+
+  @override
+  String get updateDefaultNotes =>
+      'Performance improvements, stability fixes, and new features.';
+
+  @override
+  String get updateActionNow => 'Update now';
+
+  @override
+  String get updateActionLater => 'Later';
+
+  @override
+  String get updateActionOpenGithub => 'Open on GitHub';
+
+  @override
+  String get updateActionInstallAgain => 'Install APK';
+
+  @override
+  String get updateDownloading => 'Downloading update...';
+
+  @override
+  String get updatePermissionNeeded =>
+      'Enable \'Allow from this source\' in Settings and tap \'Install APK\' to finish updating.';
+
+  @override
+  String get updateDownloadError =>
+      'Could not download the update. You can open GitHub to download it manually.';
+
+  @override
+  String get settingsCheckUpdatesTitle => 'Check for updates';
+
+  @override
+  String get settingsCheckUpdatesSubtitle =>
+      'Check if a newer version is available on GitHub';
+
+  @override
+  String get settingsUpToDateSnackbar =>
+      'You already have the latest version of Kesta.';
+
+  @override
+  String get settingsUpdateCheckError =>
+      'Could not check for updates. Check your connection.';
 }

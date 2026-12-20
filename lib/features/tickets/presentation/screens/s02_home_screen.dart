@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
+import 'package:fpdart/fpdart.dart' show Either;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/error/failures.dart';
 import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -11,6 +14,9 @@ import '../../../../core/widgets/kesta_loading_widgets.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
 import '../../../../core/widgets/theme_transition_host.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../updates/data/repositories/github_app_update_repository.dart';
+import '../../../updates/domain/entities/app_update_info.dart';
+import '../../../updates/presentation/widgets/app_update_dialog.dart';
 import '../../domain/entities/ticket_entities.dart';
 import '../bloc/tickets_cubit.dart';
 import '../widgets/add_ticket_bottom_sheet.dart';
@@ -24,7 +30,36 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static bool _checkedUpdatesThisSession = false;
+
   String? _selectedCategorySlug;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkForUpdatesIfNeeded();
+    });
+  }
+
+  Future<void> _checkForUpdatesIfNeeded() async {
+    if (!mounted) return;
+    if (kIsWeb || _checkedUpdatesThisSession) return;
+    if (WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      return;
+    }
+    if (context.read<TicketsCubit>().state.isOfflineSimulated) return;
+
+    _checkedUpdatesThisSession = true;
+    final GithubAppUpdateRepository repo = GithubAppUpdateRepository();
+    final Either<Failure, AppUpdateInfo?> result = await repo.checkForUpdate();
+    if (!mounted) return;
+    result.fold((Failure _) {}, (AppUpdateInfo? info) {
+      if (info != null && mounted) {
+        showAppUpdateDialog(context, info: info, repository: repo);
+      }
+    });
+  }
 
   static final List<({String? slug, IconData icon})> _categories =
       <({String? slug, IconData icon})>[

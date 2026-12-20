@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:fpdart/fpdart.dart' show Either;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../../core/error/failures.dart';
 import '../../../../core/localization/error_localizer.dart';
 import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -13,6 +16,9 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
 import '../../../../core/widgets/theme_transition_host.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../updates/data/repositories/github_app_update_repository.dart';
+import '../../../updates/domain/entities/app_update_info.dart';
+import '../../../updates/presentation/widgets/app_update_dialog.dart';
 import '../bloc/tickets_cubit.dart';
 import '../widgets/settings_help_modals.dart';
 
@@ -26,7 +32,8 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _deductibleOnly = false;
-  String _appVersionLabel = 'v1.1.0 (Build 2)';
+  bool _checkingUpdates = false;
+  String _appVersionLabel = 'v1.2.0 (Build 3)';
 
   @override
   void initState() {
@@ -46,6 +53,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {
       // Keep default label in headless/unit test environments
     }
+  }
+
+  Future<void> _checkForUpdates(BuildContext context) async {
+    if (_checkingUpdates) return;
+    setState(() => _checkingUpdates = true);
+
+    final GithubAppUpdateRepository repo = GithubAppUpdateRepository();
+    final Either<Failure, AppUpdateInfo?> result = await repo.checkForUpdate(
+      ignoreDismissed: true,
+    );
+
+    if (!mounted) return;
+    setState(() => _checkingUpdates = false);
+    if (!context.mounted) return;
+
+    final AppLocalizations l10n = context.l10n;
+    result.fold(
+      (Failure _) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.danger,
+            content: Text(
+              l10n.settingsUpdateCheckError,
+              style: AppTextStyles.smMedium.copyWith(color: AppColors.onAccent),
+            ),
+          ),
+        );
+      },
+      (AppUpdateInfo? info) {
+        if (info != null) {
+          showAppUpdateDialog(context, info: info, repository: repo);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: AppColors.accent,
+              content: Text(
+                l10n.settingsUpToDateSnackbar,
+                style: AppTextStyles.smMedium.copyWith(
+                  color: AppColors.onAccent,
+                ),
+              ),
+            ),
+          );
+        }
+      },
+    );
   }
 
   Future<void> _exportAndShareCsv(BuildContext context) async {
@@ -778,6 +831,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           onTap: () => _showRatingDialog(context),
                         ),
+                        if (!kIsWeb) ...<Widget>[
+                          Divider(height: 1, color: AppColors.border),
+                          // 6. Buscar actualizaciones
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceElevated,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.system_update_rounded,
+                                color: AppColors.accentText,
+                                size: 20,
+                              ),
+                            ),
+                            title: Text(
+                              l10n.settingsCheckUpdatesTitle,
+                              style: AppTextStyles.smMedium,
+                            ),
+                            subtitle: Text(
+                              l10n.settingsCheckUpdatesSubtitle,
+                              style: AppTextStyles.xs,
+                            ),
+                            trailing: _checkingUpdates
+                                ? SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.accentText,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: AppColors.textMuted,
+                                    size: 20,
+                                  ),
+                            onTap: _checkingUpdates
+                                ? null
+                                : () => _checkForUpdates(context),
+                          ),
+                        ],
                       ],
                     ),
                     ),

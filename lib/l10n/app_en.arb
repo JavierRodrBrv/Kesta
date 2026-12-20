@@ -485,5 +485,27 @@
       "day": { "type": "int" }
     }
   },
-  "recurringManageAction": "Manage recurring"
+  "recurringManageAction": "Manage recurring",
+
+  "updateAvailableTitle": "New update available",
+  "updateVersionTransition": "v{current} → v{latest}",
+  "@updateVersionTransition": {
+    "placeholders": {
+      "current": { "type": "String" },
+      "latest": { "type": "String" }
+    }
+  },
+  "updateReleaseNotesLabel": "What's new",
+  "updateDefaultNotes": "Performance improvements, stability fixes, and new features.",
+  "updateActionNow": "Update now",
+  "updateActionLater": "Later",
+  "updateActionOpenGithub": "Open on GitHub",
+  "updateActionInstallAgain": "Install APK",
+  "updateDownloading": "Downloading update...",
+  "updatePermissionNeeded": "Enable 'Allow from this source' in Settings and tap 'Install APK' to finish updating.",
+  "updateDownloadError": "Could not download the update. You can open GitHub to download it manually.",
+  "settingsCheckUpdatesTitle": "Check for updates",
+  "settingsCheckUpdatesSubtitle": "Check if a newer version is available on GitHub",
+  "settingsUpToDateSnackbar": "You already have the latest version of Kesta.",
+  "settingsUpdateCheckError": "Could not check for updates. Check your connection."
 }

@@ -368,5 +368,21 @@
   "reviewRecurringTitle": "Gasto recurrente mensual",
   "reviewRecurringSubtitle": "Se registrará automáticamente el día {day} de cada mes",
   "recurringDetailsBadge": "Recurrente mensual · Día {day}",
-  "recurringManageAction": "Gestionar recurrencia"
+  "recurringManageAction": "Gestionar recurrencia",
+
+  "updateAvailableTitle": "Nueva actualización disponible",
+  "updateVersionTransition": "v{current} → v{latest}",
+  "updateReleaseNotesLabel": "Novedades",
+  "updateDefaultNotes": "Mejoras de rendimiento, estabilidad y nuevas funcionalidades.",
+  "updateActionNow": "Actualizar ahora",
+  "updateActionLater": "Más tarde",
+  "updateActionOpenGithub": "Abrir en GitHub",
+  "updateActionInstallAgain": "Instalar APK",
+  "updateDownloading": "Descargando actualización...",
+  "updatePermissionNeeded": "Activa 'Permitir desde esta fuente' en Ajustes y pulsa 'Instalar APK' para completar la actualización.",
+  "updateDownloadError": "No se pudo descargar la actualización. Puedes abrir GitHub para descargarla manualmente.",
+  "settingsCheckUpdatesTitle": "Buscar actualizaciones",
+  "settingsCheckUpdatesSubtitle": "Comprueba si hay una nueva versión en GitHub",
+  "settingsUpToDateSnackbar": "Ya tienes la última versión de Kesta.",
+  "settingsUpdateCheckError": "No se pudo comprobar si hay actualizaciones. Revisa tu conexión."
 }

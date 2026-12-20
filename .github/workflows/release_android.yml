@@ -60,6 +60,26 @@ jobs:
       - name: Run test suite
         run: flutter test
 
+      - name: Configure Android Release Signing (if secrets provided)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/kesta-release.jks
+            {
+              echo "storePassword=${ANDROID_KEYSTORE_PASSWORD}"
+              echo "keyPassword=${ANDROID_KEY_PASSWORD}"
+              echo "keyAlias=${ANDROID_KEY_ALIAS}"
+              echo "storeFile=kesta-release.jks"
+            } > android/key.properties
+            echo "Android release signing configured."
+          else
+            echo "ANDROID_KEYSTORE_BASE64 not set; using debug signing fallback."
+          fi
+
       - name: Build Android APK (Release)
         run: |
           flutter build apk --release \
@@ -74,3 +94,8 @@ jobs:
           name: Kesta ${{ steps.meta.outputs.tag }} (Android Release)
           generate_release_notes: true
           files: Kesta-${{ steps.meta.outputs.tag }}.apk
+
+      - name: Clean up Android signing files
+        if: always()
+        run: |
+          rm -f android/app/kesta-release.jks android/key.properties

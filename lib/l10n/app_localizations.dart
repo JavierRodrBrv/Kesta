@@ -2203,6 +2203,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manage recurring'**
   String get recurringManageAction;
+
+  /// No description provided for @updateAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New update available'**
+  String get updateAvailableTitle;
+
+  /// No description provided for @updateVersionTransition.
+  ///
+  /// In en, this message translates to:
+  /// **'v{current} → v{latest}'**
+  String updateVersionTransition(String current, String latest);
+
+  /// No description provided for @updateReleaseNotesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new'**
+  String get updateReleaseNotesLabel;
+
+  /// No description provided for @updateDefaultNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance improvements, stability fixes, and new features.'**
+  String get updateDefaultNotes;
+
+  /// No description provided for @updateActionNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Update now'**
+  String get updateActionNow;
+
+  /// No description provided for @updateActionLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get updateActionLater;
+
+  /// No description provided for @updateActionOpenGithub.
+  ///
+  /// In en, this message translates to:
+  /// **'Open on GitHub'**
+  String get updateActionOpenGithub;
+
+  /// No description provided for @updateActionInstallAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Install APK'**
+  String get updateActionInstallAgain;
+
+  /// No description provided for @updateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading update...'**
+  String get updateDownloading;
+
+  /// No description provided for @updatePermissionNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable \'Allow from this source\' in Settings and tap \'Install APK\' to finish updating.'**
+  String get updatePermissionNeeded;
+
+  /// No description provided for @updateDownloadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download the update. You can open GitHub to download it manually.'**
+  String get updateDownloadError;
+
+  /// No description provided for @settingsCheckUpdatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get settingsCheckUpdatesTitle;
+
+  /// No description provided for @settingsCheckUpdatesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check if a newer version is available on GitHub'**
+  String get settingsCheckUpdatesSubtitle;
+
+  /// No description provided for @settingsUpToDateSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have the latest version of Kesta.'**
+  String get settingsUpToDateSnackbar;
+
+  /// No description provided for @settingsUpdateCheckError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check for updates. Check your connection.'**
+  String get settingsUpdateCheckError;
 }
 
 class _AppLocalizationsDelegate
