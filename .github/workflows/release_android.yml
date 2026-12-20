@@ -92,7 +92,7 @@ jobs:
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: Kesta ${{ steps.meta.outputs.tag }} (Android Release)
-          generate_release_notes: true
+          body_path: RELEASE_NOTES.md
           files: Kesta-${{ steps.meta.outputs.tag }}.apk
 
       - name: Clean up Android signing files

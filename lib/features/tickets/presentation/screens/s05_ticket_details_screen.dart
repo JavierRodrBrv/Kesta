@@ -7,6 +7,7 @@ import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/kesta_loading_widgets.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
 import '../../../../core/widgets/theme_transition_host.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -125,9 +126,7 @@ class TicketDetailsScreen extends StatelessWidget {
         fit: fit,
         loadingBuilder: (_, Widget child, ImageChunkEvent? progress) {
           if (progress == null) return child;
-          return Center(
-            child: CircularProgressIndicator(color: AppColors.accentText),
-          );
+          return const ImageShimmerPlaceholder();
         },
         errorBuilder: (_, _, _) => _fallbackImagePlaceholder(l10n),
       );

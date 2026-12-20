@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/kesta_categories.dart';
+import '../../../../core/widgets/kesta_loading_widgets.dart';
 import '../../../../core/widgets/kesta_motion.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
 import '../../../../core/widgets/theme_transition_host.dart';
@@ -114,7 +115,21 @@ class RecurringExpensesScreen extends StatelessWidget {
               ),
               child: CustomScrollView(
                 slivers: <Widget>[
-                  SliverPadding(
+                  if (state.status == TicketsStatus.loading &&
+                      state.recurringSeries.isEmpty)
+                    const SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        AppTokens.space20,
+                        AppTokens.space20,
+                        AppTokens.space20,
+                        AppTokens.space32,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: RecurringSkeletonList(),
+                      ),
+                    )
+                  else ...<Widget>[
+                    SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       AppTokens.space20,
                       AppTokens.space20,
@@ -441,6 +456,7 @@ class RecurringExpensesScreen extends StatelessWidget {
                         },
                       ),
                     ),
+                  ],
                 ],
               ),
             ),

@@ -5,6 +5,7 @@ import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/kesta_loading_widgets.dart';
 import '../../../../core/widgets/kesta_motion.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
 import '../../../../core/widgets/theme_transition_host.dart';
@@ -127,6 +128,8 @@ class AnalyticsScreen extends StatelessWidget {
           AnalyticsPeriod.all => l10n.analyticsFullHistory,
         };
 
+        final bool isInitialLoading =
+            state.status == TicketsStatus.loading && summary == null;
         final bool hasData = summary != null && summary.ticketCount > 0;
 
         return Scaffold(
@@ -313,43 +316,55 @@ class AnalyticsScreen extends StatelessWidget {
                                   const SizedBox(height: AppTokens.space16),
                                 ],
 
-                                StaggeredReveal(
-                                  index: 0,
-                                  child: KpiSummaryCard(
-                                    ticketCount:
-                                        '${summary?.ticketCount ?? 0}',
-                                    totalSpent: formatCents(
-                                      summary?.totalSpentCents ?? 0,
-                                      currency: state.user.defaultCurrency,
-                                    ),
-                                    averageSpent: formatCents(
-                                      summary?.averageTicketCents ?? 0,
-                                      currency: state.user.defaultCurrency,
+                                if (!isInitialLoading) ...<Widget>[
+                                  StaggeredReveal(
+                                    index: 0,
+                                    child: KpiSummaryCard(
+                                      ticketCount:
+                                          '${summary?.ticketCount ?? 0}',
+                                      totalSpent: formatCents(
+                                        summary?.totalSpentCents ?? 0,
+                                        currency: state.user.defaultCurrency,
+                                      ),
+                                      averageSpent: formatCents(
+                                        summary?.averageTicketCents ?? 0,
+                                        currency: state.user.defaultCurrency,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                if (state.recurringSeries.any(
-                                  (RecurringExpenseEntity s) => s.isActive,
-                                )) ...<Widget>[
-                                  const SizedBox(height: AppTokens.space12),
-                                  _RecurringAnalyticsCard(
-                                    activeSeries: state.recurringSeries
-                                        .where(
-                                          (RecurringExpenseEntity s) =>
-                                              s.isActive,
-                                        )
-                                        .toList(),
-                                    currency: state.user.defaultCurrency,
-                                    onTap: () => context.push('/recurring'),
-                                  ),
+                                  if (state.recurringSeries.any(
+                                    (RecurringExpenseEntity s) => s.isActive,
+                                  )) ...<Widget>[
+                                    const SizedBox(height: AppTokens.space12),
+                                    _RecurringAnalyticsCard(
+                                      activeSeries: state.recurringSeries
+                                          .where(
+                                            (RecurringExpenseEntity s) =>
+                                                s.isActive,
+                                          )
+                                          .toList(),
+                                      currency: state.user.defaultCurrency,
+                                      onTap: () => context.push('/recurring'),
+                                    ),
+                                  ],
                                 ],
                               ],
                             ),
                           ),
                         ),
 
+                        // Initial loading skeleton
+                        if (isInitialLoading)
+                          const SliverPadding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: AppTokens.space20,
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: AnalyticsSkeletonView(),
+                            ),
+                          )
                         // If no data in this period, show friendly state with quick actions
-                        if (!hasData)
+                        else if (!hasData)
                           SliverPadding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: AppTokens.space20,

@@ -80,7 +80,7 @@ final class GithubAppUpdateRepository implements AppUpdateRepository {
 
     final String rawBody = (json['body'] as String?) ?? '';
     final bool isMandatory = rawBody.contains(_forceMarker);
-    final String releaseNotes = rawBody.replaceAll(_forceMarker, '').trim();
+    final String releaseNotes = _sanitizeReleaseNotes(rawBody);
     final String releasePageUrl = (json['html_url'] as String?)?.trim() ?? '';
 
     String? apkDownloadUrl;
@@ -119,6 +119,37 @@ final class GithubAppUpdateRepository implements AppUpdateRepository {
       return version.substring(1).trim();
     }
     return version;
+  }
+
+  static String _sanitizeReleaseNotes(String raw) {
+    final String withoutForce = raw.replaceAll(_forceMarker, '');
+    final List<String> lines = withoutForce.split(RegExp(r'\r?\n'));
+    final List<String> cleaned = <String>[];
+
+    for (final String rawLine in lines) {
+      String line = rawLine.trim();
+      if (line.isEmpty) continue;
+      final String lower = line.toLowerCase();
+      if (lower.contains('full changelog') ||
+          lower.startsWith("## what's changed") ||
+          lower.startsWith('## new contributors')) {
+        continue;
+      }
+      line = line.replaceFirst(RegExp(r'^#{1,6}\s+'), '');
+      if (line.startsWith('- ') || line.startsWith('* ')) {
+        line = '• ${line.substring(2).trim()}';
+      }
+      line = line
+          .replaceAll('**', '')
+          .replaceAll('__', '')
+          .replaceAll('`', '')
+          .trim();
+      if (line.isNotEmpty) {
+        cleaned.add(line);
+      }
+    }
+
+    return cleaned.join('\n');
   }
 
   @override

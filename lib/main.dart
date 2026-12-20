@@ -12,6 +12,7 @@ import 'core/error/failures.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_tokens.dart';
+import 'core/widgets/kesta_animated_splash.dart';
 import 'core/widgets/theme_transition_host.dart';
 import 'features/tickets/data/repositories/local_memory_ticket_repository.dart';
 import 'features/tickets/data/repositories/supabase_rest_ticket_repository.dart';
@@ -67,6 +68,8 @@ class _KestaAppState extends State<KestaApp> with WidgetsBindingObserver {
 
   bool get _isFlutterTest =>
       WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
+  late bool _showSplash = !_isFlutterTest;
 
   @override
   void initState() {
@@ -213,12 +216,26 @@ class _KestaAppState extends State<KestaApp> with WidgetsBindingObserver {
                   ),
                   child: ColoredBox(
                     color: AppColors.bg,
-                    child: SafeArea(
-                      top: false,
-                      left: false,
-                      right: false,
-                      bottom: true,
-                      child: child,
+                    child: Stack(
+                      children: <Widget>[
+                        SafeArea(
+                          top: false,
+                          left: false,
+                          right: false,
+                          bottom: true,
+                          child: child,
+                        ),
+                        if (_showSplash)
+                          Positioned.fill(
+                            child: KestaAnimatedSplashOverlay(
+                              onFinished: () {
+                                if (mounted) {
+                                  setState(() => _showSplash = false);
+                                }
+                              },
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 );

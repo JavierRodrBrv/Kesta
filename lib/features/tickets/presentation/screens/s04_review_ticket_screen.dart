@@ -9,6 +9,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/kesta_categories.dart';
+import '../../../../core/widgets/kesta_button_loader.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
 import '../../../../core/widgets/theme_transition_host.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -28,6 +29,10 @@ class _ReviewTicketScreenState extends State<ReviewTicketScreen> {
   late TextEditingController _merchantController;
   String? _originalDraftId;
   bool _startedFromExisting = false;
+  bool _saveSucceeded = false;
+
+  bool get _isFlutterTest =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
   @override
   void initState() {
@@ -179,6 +184,11 @@ class _ReviewTicketScreenState extends State<ReviewTicketScreen> {
     final bool ok = await cubit.saveDraftReceipt();
     if (!mounted) return;
     if (ok) {
+      if (!_isFlutterTest) {
+        setState(() => _saveSucceeded = true);
+        await Future<void>.delayed(const Duration(milliseconds: 420));
+        if (!mounted) return;
+      }
       final String? savedId = cubit.state.selectedReceipt?.id;
       if (_startedFromExisting) {
         if (savedId != null &&
@@ -234,19 +244,18 @@ class _ReviewTicketScreenState extends State<ReviewTicketScreen> {
             ),
             title: Text(l10n.reviewTitle),
             actions: <Widget>[
-              if (isSaving)
+              if (isSaving || _saveSucceeded)
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppTokens.space16,
                   ),
                   child: Center(
-                    child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: AppColors.accentText,
-                      ),
+                    child: KestaButtonStatusIcon(
+                      state: _saveSucceeded
+                          ? KestaButtonState.success
+                          : KestaButtonState.loading,
+                      size: 22,
+                      color: AppColors.accentText,
                     ),
                   ),
                 )

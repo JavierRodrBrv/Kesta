@@ -5,6 +5,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import '../theme/kesta_categories.dart';
+import 'kesta_button_loader.dart';
 import 'kesta_motion.dart';
 
 /// 1. FloatingBottomDock — 3-item capsule navigation with elevated center AI Scanner button.
@@ -179,6 +180,9 @@ class PrimaryGradientButton extends StatelessWidget {
     this.icon,
     this.isCompact = false,
     this.isLoading = false,
+    this.isSuccess = false,
+    this.loadingLabel,
+    this.successLabel,
     super.key,
   });
 
@@ -187,10 +191,26 @@ class PrimaryGradientButton extends StatelessWidget {
   final IconData? icon;
   final bool isCompact;
   final bool isLoading;
+  final bool isSuccess;
+  final String? loadingLabel;
+  final String? successLabel;
+
+  static const LinearGradient _successGradient = LinearGradient(
+    colors: <Color>[Color(0xFF16A34A), Color(0xFF38E29D)],
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final bool enabled = onPressed != null && !isLoading;
+    final bool enabled = onPressed != null && !isLoading && !isSuccess;
+    final String effectiveLabel = isSuccess
+        ? (successLabel ?? label)
+        : (isLoading ? (loadingLabel ?? label) : label);
+    final KestaButtonState buttonState = isSuccess
+        ? KestaButtonState.success
+        : (isLoading ? KestaButtonState.loading : KestaButtonState.idle);
+
     return TactilePress(
       pressedScale: 0.965,
       heavyHaptic: true,
@@ -198,18 +218,21 @@ class PrimaryGradientButton extends StatelessWidget {
       child: Semantics(
         button: true,
         enabled: enabled,
-        label: label,
+        label: effectiveLabel,
         child: AnimatedOpacity(
           duration: AppTokens.motionFast,
-          opacity: enabled ? 1.0 : 0.45,
-          child: DecoratedBox(
+          opacity: (enabled || isLoading || isSuccess) ? 1.0 : 0.45,
+          child: AnimatedContainer(
+            duration: AppTokens.motionBase,
+            curve: AppTokens.motionCurve,
             decoration: BoxDecoration(
-              gradient: AppColors.primaryGradient,
+              gradient: isSuccess ? _successGradient : AppColors.primaryGradient,
               borderRadius: isCompact ? AppTokens.borderPill : AppTokens.borderMd,
-              boxShadow: enabled
+              boxShadow: (enabled || isLoading || isSuccess)
                   ? <BoxShadow>[
                       BoxShadow(
-                        color: AppColors.accent.withValues(alpha: 0.28),
+                        color: (isSuccess ? AppColors.accentText : AppColors.accent)
+                            .withValues(alpha: 0.30),
                         blurRadius: 14,
                         offset: const Offset(0, 4),
                       ),
@@ -233,13 +256,15 @@ class PrimaryGradientButton extends StatelessWidget {
                     children: <Widget>[
                       AnimatedSwitcher(
                         duration: AppTokens.motionFast,
-                        child: isLoading
-                            ? const SizedBox(
-                                key: ValueKey<String>('loading'),
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                        child: buttonState != KestaButtonState.idle
+                            ? Padding(
+                                key: ValueKey<KestaButtonState>(buttonState),
+                                padding: const EdgeInsets.only(
+                                  right: AppTokens.space8,
+                                ),
+                                child: KestaButtonStatusIcon(
+                                  state: buttonState,
+                                  size: 20,
                                   color: AppColors.onAccent,
                                 ),
                               )
@@ -261,7 +286,7 @@ class PrimaryGradientButton extends StatelessWidget {
                       ),
                       Flexible(
                         child: Text(
-                          label,
+                          effectiveLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.smMedium.copyWith(

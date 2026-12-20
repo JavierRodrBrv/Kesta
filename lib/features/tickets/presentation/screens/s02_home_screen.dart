@@ -491,11 +491,22 @@ class _HomeScreenState extends State<HomeScreen> {
                         if (state.status == TicketsStatus.loading &&
                             state.receipts.isEmpty)
                           const SliverPadding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: AppTokens.space16,
+                            padding: EdgeInsets.fromLTRB(
+                              AppTokens.space20,
+                              0,
+                              AppTokens.space20,
+                              120,
                             ),
                             sliver: SliverToBoxAdapter(
-                              child: ReceiptSkeletonList(itemCount: 5),
+                              child: KestaShimmerScope(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    HomeHeaderSkeleton(),
+                                    ReceiptSkeletonList(itemCount: 5),
+                                  ],
+                                ),
+                              ),
                             ),
                           )
                         else if (filteredList.isEmpty)

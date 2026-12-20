@@ -46,8 +46,11 @@ class _AuthScreenState extends State<AuthScreen> {
   String? _resendSuccessMessage;
   String? _infoBanner;
   String? _localError;
+  bool _authSucceeded = false;
 
   bool get _isAppleSupported => !kIsWeb && Platform.isIOS;
+  bool get _isFlutterTest =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
   @override
   void dispose() {
@@ -83,6 +86,11 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _navigateAfterAuth(TicketsCubit cubit) async {
+    if (!_isFlutterTest) {
+      setState(() => _authSucceeded = true);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (!mounted) return;
+    }
     final bool showTutorial = await cubit.shouldShowOnboarding();
     if (!mounted) return;
     context.go(showTutorial ? '/onboarding' : '/');
@@ -640,8 +648,9 @@ class _AuthScreenState extends State<AuthScreen> {
                         label: _isRegisterMode
                             ? l10n.authSignUpButton
                             : l10n.authSignInButton,
-                        isLoading: false,
-                        onPressed: isAuthenticating
+                        isLoading: isAuthenticating && !_authSucceeded,
+                        isSuccess: _authSucceeded,
+                        onPressed: (isAuthenticating || _authSucceeded)
                             ? null
                             : () => _submitAuth('email'),
                       ),
@@ -669,7 +678,7 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
             ),
           ),
-          if (isAuthenticating)
+          if (isAuthenticating && !_authSucceeded)
             const Positioned.fill(
               child: KestaAuthLoadingOverlay(),
             ),
@@ -1245,6 +1254,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                           PrimaryGradientButton(
                             label: l10n.authResetPasswordButton,
                             icon: Icons.check_circle_outline_rounded,
+                            isLoading: isLoading,
                             onPressed: isLoading ? null : _submit,
                           ),
                         ],

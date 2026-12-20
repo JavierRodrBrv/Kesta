@@ -13,6 +13,7 @@ import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/kesta_button_loader.dart';
 import '../../../../core/widgets/kesta_primitives.dart';
 import '../../../../core/widgets/theme_transition_host.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -33,7 +34,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _deductibleOnly = false;
   bool _checkingUpdates = false;
-  String _appVersionLabel = 'v1.2.0 (Build 3)';
+  String _appVersionLabel = 'v1.2.1 (Build 4)';
 
   @override
   void initState() {
@@ -596,11 +597,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 segments: const <ButtonSegment<String>>[
                                   ButtonSegment<String>(
                                     value: 'es',
-                                    label: Text('Español'),
+                                    tooltip: 'Español',
+                                    label: Text(
+                                      '🇪🇸',
+                                      semanticsLabel: 'Español',
+                                      style: TextStyle(fontSize: 20),
+                                    ),
                                   ),
                                   ButtonSegment<String>(
                                     value: 'en',
-                                    label: Text('English'),
+                                    tooltip: 'English',
+                                    label: Text(
+                                      '🇬🇧',
+                                      semanticsLabel: 'English',
+                                      style: TextStyle(fontSize: 20),
+                                    ),
                                   ),
                                 ],
                                 selected: <String>{state.user.preferredLocale},
@@ -858,13 +869,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               style: AppTextStyles.xs,
                             ),
                             trailing: _checkingUpdates
-                                ? SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.accentText,
-                                    ),
+                                ? KestaButtonStatusIcon(
+                                    state: KestaButtonState.loading,
+                                    size: 20,
+                                    color: AppColors.accentText,
                                   )
                                 : Icon(
                                     Icons.chevron_right_rounded,

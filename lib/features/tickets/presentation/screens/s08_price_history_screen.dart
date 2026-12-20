@@ -6,6 +6,7 @@ import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/kesta_loading_widgets.dart';
 import '../../../../core/widgets/theme_transition_host.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../domain/entities/ticket_entities.dart';
@@ -83,9 +84,7 @@ class _PriceHistoryScreenState extends State<PriceHistoryScreen> {
                   normalizeProductName(history.normalizedName) == targetKey);
 
           if (_isLoading && !matchesTarget) {
-            return Center(
-              child: CircularProgressIndicator(color: AppColors.accentText),
-            );
+            return const PriceHistorySkeletonView();
           }
 
           if (!matchesTarget ||

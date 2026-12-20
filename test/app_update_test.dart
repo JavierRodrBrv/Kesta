@@ -283,7 +283,34 @@ void main() {
         expect(info.formattedApkSize, '29.4 MB');
         expect(info.isMandatory, isTrue);
         expect(info.releaseNotes, contains('Actualización crítica de seguridad.'));
+        expect(info.releaseNotes, contains('• Mejoras en escáner'));
         expect(info.releaseNotes, isNot(contains('[FORCE]')));
+      },
+    );
+
+    test(
+      'parseReleaseJson strips GitHub Full Changelog lines and raw Markdown tokens',
+      () {
+        final Map<String, dynamic> payload = _buildReleasePayload(
+          tagName: 'v1.2.1',
+          body:
+              "## What's Changed\n"
+              '- **Gastos recurrentes** mejorados en `Estadísticas`\n'
+              '**Full Changelog**: https://github.com/JavierRodrBrv/Kesta/compare/v1.2.0...v1.2.1',
+        );
+
+        final AppUpdateInfo? info = GithubAppUpdateRepository.parseReleaseJson(
+          payload,
+          currentVersion: '1.2.0',
+        );
+
+        expect(info, isNotNull);
+        expect(
+          info!.releaseNotes,
+          '• Gastos recurrentes mejorados en Estadísticas',
+        );
+        expect(info.releaseNotes, isNot(contains('Full Changelog')));
+        expect(info.releaseNotes, isNot(contains('**')));
       },
     );
 

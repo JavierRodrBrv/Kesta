@@ -1,0 +1,4 @@
+- Nueva pantalla de bienvenida animada de Kesta con dibujo vectorial del logo y transición fluida.
+- Nuevos iconos animados propios de Kesta en los botones con transición a listo.
+- Nuevos skeleton loaders con shimmer sincronizado en listas, tarjetas, estadísticas e imágenes.
+- Selector de idioma actualizado con banderas en Ajustes y mejoras en el aviso de actualizaciones.
